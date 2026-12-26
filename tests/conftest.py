@@ -4,6 +4,8 @@ import secrets
 import pytest
 from fastapi.testclient import TestClient
 
+from notification_collector.auth import digest
+from notification_collector.database import connect, now
 from notification_collector.main import create_app
 
 
@@ -36,3 +38,19 @@ def admin(path, tmp_path):
 def ingest(path):
     with client(create_app(path, "ingest")) as c:
         yield c
+
+
+def register(path):
+    token = secrets.token_urlsafe()
+    with connect(path, write=True) as db:
+        db.execute(
+            "INSERT INTO devices(name,token_digest,created_at) VALUES('가상 기기',?,?)",
+            (digest(token), now()),
+        )
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def device(ingest, path):
+    ingest.headers.update(register(path))
+    return ingest
