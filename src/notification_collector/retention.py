@@ -36,8 +36,13 @@ def current(db):
     return Policy(row["days"], row["capacity"]), row["revision"]
 
 
+SIZES = """SELECT n.id,n.stored_at,n.size+coalesce((
+    SELECT sum(e.size) FROM rule_runs r JOIN extraction_results e ON e.run_id=r.id
+    WHERE r.notification_id=n.id),0) size FROM notifications n"""
+
+
 def total_size(db):
-    return db.execute("SELECT coalesce(sum(size),0) FROM notifications").fetchone()[0]
+    return db.execute(f"SELECT coalesce(sum(size),0) FROM ({SIZES})").fetchone()[0]
 
 
 def candidates(db, policy, instant):
@@ -46,7 +51,7 @@ def candidates(db, policy, instant):
     cutoff = instant - policy.days * DAY if policy.days else None
     excess = total_size(db) - policy.capacity if policy.capacity else 0
     selected = []
-    for row in db.execute("SELECT id,stored_at,size FROM notifications ORDER BY stored_at,id"):
+    for row in db.execute(SIZES + " ORDER BY n.stored_at,n.id"):
         if excess <= 0 and (cutoff is None or row["stored_at"] > cutoff):
             break
         selected.append((row["id"], row["size"]))
@@ -172,10 +177,13 @@ async def periodic(path, stop):
 async def lifespan(app):
     await asyncio.to_thread(cleanup, app.state.db)
     stop = asyncio.Event()
-    task = asyncio.create_task(periodic(app.state.db, stop)) if app.state.role == "ingest" else None
+    tasks = []
+    if app.state.role == "ingest":
+        from .processing import worker
+
+        tasks = [asyncio.create_task(f(app.state.db, stop)) for f in (periodic, worker)]
     try:
         yield
     finally:
         stop.set()
-        if task:
-            await task
+        await asyncio.gather(*tasks)

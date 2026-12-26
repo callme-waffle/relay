@@ -69,6 +69,24 @@ CREATE TABLE IF NOT EXISTS jobs (
     rule_versions TEXT NOT NULL DEFAULT '[]',
     status TEXT NOT NULL DEFAULT 'pending'
 );
+CREATE TABLE IF NOT EXISTS rule_runs (
+    id INTEGER PRIMARY KEY,
+    notification_id INTEGER NOT NULL REFERENCES jobs(notification_id) ON DELETE CASCADE,
+    rule_id INTEGER NOT NULL,
+    version INTEGER NOT NULL,
+    source TEXT NOT NULL,
+    status TEXT NOT NULL,
+    action TEXT,
+    error TEXT,
+    created_at INTEGER NOT NULL,
+    UNIQUE(notification_id, rule_id, source, version),
+    FOREIGN KEY(rule_id,version) REFERENCES rule_versions(rule_id,version)
+);
+CREATE TABLE IF NOT EXISTS extraction_results (
+    run_id INTEGER PRIMARY KEY REFERENCES rule_runs(id) ON DELETE CASCADE,
+    payload TEXT NOT NULL,
+    size INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS deleted_deliveries (
     digest TEXT PRIMARY KEY,
     expires INTEGER NOT NULL
@@ -100,3 +118,11 @@ def initialize(path):
         db.commit()
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA)
+        # The admin and ingest services may initialize the same M2 file concurrently.
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(jobs)")}
+        for name in ("attempts", "available_at"):
+            if name not in columns:
+                db.execute(f"ALTER TABLE jobs ADD COLUMN {name} INTEGER NOT NULL DEFAULT 0")
+        db.execute("CREATE INDEX IF NOT EXISTS job_schedule ON jobs(status,available_at)")
+        db.execute("""UPDATE jobs SET status='completed' WHERE source='new'
+                      AND status='pending' AND rule_versions='[]'""")

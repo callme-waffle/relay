@@ -81,7 +81,14 @@ def store(path, token_digest, delivery_id, payload, size):
                 "INSERT INTO notifications(device_id,delivery_id,payload,size,stored_at) VALUES(?,?,?,?,?)",
                 (*key, payload, size, instant),
             ).lastrowid
-            db.execute("INSERT INTO jobs(notification_id) VALUES(?)", (nid,))
+            versions = [
+                list(r)
+                for r in db.execute("SELECT id,version FROM rules WHERE active=1 ORDER BY id")
+            ]
+            db.execute(
+                "INSERT INTO jobs(notification_id,rule_versions,status) VALUES(?,?,?)",
+                (nid, canonical(versions), "pending" if versions else "completed"),
+            )
             status, code = "accepted", 201
         db.execute(
             "UPDATE devices SET last_received=?,last_status=? WHERE id=?", (instant, status, device)
