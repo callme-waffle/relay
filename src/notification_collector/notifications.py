@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, HTTPException, Request
 
 from .database import connect
+from .rule_policy import ACTIONS, ERRORS, STATUS
 
 router = APIRouter()
 FIELDS = {
@@ -94,10 +95,37 @@ def detail(request: Request, nid: int):
             "SELECT n.*,d.name FROM notifications n JOIN devices d ON d.id=n.device_id WHERE n.id=?",
             (nid,),
         ).fetchone()
-    if not row:
-        raise HTTPException(404, "원본을 찾을 수 없습니다.")
+        if not row:
+            raise HTTPException(404, "원본을 찾을 수 없습니다.")
+        job = db.execute("SELECT * FROM jobs WHERE notification_id=?", (nid,)).fetchone()
+        runs = []
+        for run in db.execute(
+            """
+            SELECT v.rule_id,v.version,json_extract(v.definition,'$.name') AS name,
+                   r.status,r.error,r.action,e.payload,e.size
+            FROM jobs j,json_each(j.rule_versions) frozen
+            JOIN rule_versions v ON v.rule_id=json_extract(frozen.value,'$[0]')
+                AND v.version=json_extract(frozen.value,'$[1]')
+            LEFT JOIN rule_runs r ON r.notification_id=j.notification_id
+                AND r.rule_id=v.rule_id AND r.version=v.version AND r.source=j.source
+            LEFT JOIN extraction_results e ON e.run_id=r.id
+            WHERE j.notification_id=? ORDER BY frozen.key""",
+            (nid,),
+        ):
+            runs.append(
+                {**dict(run), "extracted": json.loads(run["payload"]) if run["payload"] else {}}
+            )
     return request.app.state.pages.TemplateResponse(
         request,
         "detail.html",
-        {"row": row, "payload": json.loads(row["payload"]), "fields": FIELDS},
+        {
+            "row": row,
+            "payload": json.loads(row["payload"]),
+            "fields": FIELDS,
+            "job": job,
+            "runs": runs,
+            "statuses": STATUS,
+            "errors": ERRORS,
+            "actions": ACTIONS,
+        },
     )
