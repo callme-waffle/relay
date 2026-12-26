@@ -29,7 +29,7 @@ def midnight(text):
 def search(
     request: Request, app: str = "", start: str = "", end: str = "", q: str = "", page: int = 1
 ):
-    args = dict(app=app, start=start, end=end, q=q)
+    args = {"app": app, "start": start, "end": end, "q": q}
     where = []
     params = []
     try:
@@ -47,7 +47,7 @@ def search(
         return request.app.state.pages.TemplateResponse(
             request,
             "notifications.html",
-            dict(args=args, error="조회 기간과 페이지를 확인해 주세요."),
+            {"args": args, "error": "조회 기간과 페이지를 확인해 주세요."},
             status_code=400,
         )
     if app:
@@ -76,14 +76,14 @@ def search(
     return request.app.state.pages.TemplateResponse(
         request,
         "notifications.html",
-        dict(
-            args=args,
-            items=items,
-            total=total,
-            page=page,
-            more=page * PAGE < total,
-            query=urlencode(args),
-        ),
+        {
+            "args": args,
+            "items": items,
+            "total": total,
+            "page": page,
+            "more": page * PAGE < total,
+            "query": urlencode(args),
+        },
     )
 
 
@@ -97,5 +97,7 @@ def detail(request: Request, nid: int):
     if not row:
         raise HTTPException(404, "원본을 찾을 수 없습니다.")
     return request.app.state.pages.TemplateResponse(
-        request, "detail.html", dict(row=row, payload=json.loads(row["payload"]), fields=FIELDS)
+        request,
+        "detail.html",
+        {"row": row, "payload": json.loads(row["payload"]), "fields": FIELDS},
     )
