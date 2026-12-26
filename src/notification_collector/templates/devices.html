@@ -15,7 +15,7 @@
 <div class="entry">
 <div class="row"><strong>{{ item.name }} · #{{ item.id }}</strong>
 {% if item.revoked_at %}<small>폐기됨 · {{ item.revoked_at|timestamp }}</small>{% else %}<span class="badge">사용 중</span>{% endif %}</div>
-<p>최근 전송 결과 &nbsp; {{ {'accepted':'신규 저장', 'duplicate':'중복 확인'}.get(item.last_status,'수신 대기 중') }}</p>
+<p>최근 전송 결과 &nbsp; {{ {'accepted':'신규 저장', 'duplicate':'중복 확인', 'conflict':'전송 번호 충돌', 'deleted':'삭제한 전송 차단', 'invalid':'입력 형식 오류'}.get(item.last_status,'수신 대기 중') }}</p>
 <div class="row"><small>마지막 정상 수신 &nbsp; {{ item.last_received|timestamp }}</small>
 {% if not item.revoked_at %}<details><summary>인증 폐기</summary>
 <form method="post" action="/devices/{{ item.id }}/revoke">{{ csrf() }}
