@@ -140,6 +140,10 @@ def preview(
     if rule["on_failure"] not in ACTIONS:
         return editor(*args, error="실패 동작을 선택해 주세요.", status=400)
     result = process(rule, json.loads(row[0]), source="test")
+    # A cleanup can remove the original while the isolated rule process runs.
+    with connect(request.app.state.db) as db:
+        if not db.execute("SELECT 1 FROM notifications WHERE id=?", (int(target),)).fetchone():
+            return editor(*args, error="시험 중 원본이 삭제됐습니다.", status=404)
     return editor(*args, result=result, target=int(target), original_id=original_id)
 
 
