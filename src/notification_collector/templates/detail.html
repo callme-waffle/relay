@@ -16,4 +16,24 @@
 {% endfor %}</dl>
 <details><summary>전송 원본 보기</summary><pre>{{ row.payload }}</pre></details>
 </section>
+<section>
+<div class="row"><h2>수신 당시 규칙 · {{ runs|length }}개</h2>
+{% if job.status in ('pending','running') %}<a href="/notifications/{{ row.id }}">처리 상태 새로고침 ↻</a>{% endif %}</div>
+{% if runs %}<p class="muted">신규 수신 · {{ {'pending':'처리 대기','running':'처리 중','completed':'처리 완료','failed':'일부 실행 오류'}[job.status] }}</p>{% endif %}
+{% for run in runs %}
+<div class="entry">
+<div class="row">
+<a href="/rules/{{ run.rule_id }}/versions">{{ run.name }} · 버전 {{ run.version }}</a>
+<span class="badge {% if run.status != 'success' %}off{% endif %}">{{ statuses.get(run.status,'처리 대기') }}</span>
+</div>
+{% if run.status=='success' %}
+<dl>{% for k,v in run.extracted.items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+<small>추출 결과 {{ run.size }}바이트</small>
+{% elif run.status=='unmatched' %}<p>조건에 맞지 않아 추출과 실패 동작을 건너뛰었습니다.</p>
+{% elif run.status %}<p>{{ errors.get(run.error,'실패 원인을 기록하지 않았습니다.') }}</p>
+{% if run.action %}<small>실패 동작 · {{ actions[run.action] }}{% if run.action=='forward' %} · 허용된 연결이 없어 전송하지 않았습니다.{% endif %}</small>{% endif %}
+{% endif %}
+</div>
+{% else %}<p class="muted">수신 당시 활성 규칙이 없었습니다. <a href="/rules">규칙 관리 →</a></p>{% endfor %}
+</section>
 {% endblock %}
