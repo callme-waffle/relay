@@ -2,7 +2,13 @@
 name = "notification-collector"
 version = "0.2.0"
 requires-python = ">=3.12,<3.13"
-dependencies = ["fastapi>=0.115,<1", "jinja2>=3.1,<4", "python-multipart>=0.0.20,<1", "uvicorn>=0.34,<1"]
+dependencies = [
+    "fastapi>=0.115,<1",
+    "google-re2>=1.1.20261208",
+    "jinja2>=3.1,<4",
+    "python-multipart>=0.0.20,<1",
+    "uvicorn>=0.34,<1",
+]
 
 [dependency-groups]
 dev = ["httpx2>=2,<3", "pytest>=8,<10", "ruff>=0.11,<1"]
