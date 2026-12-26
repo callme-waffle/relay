@@ -1,0 +1,9 @@
+<ol>
+<li>iPhone에서 서버 인증서를 신뢰하는지 확인하세요. 서버 주소는 iPhone에서 접근할 수 있는 컴퓨터의 이름을 사용합니다. localhost는 iPhone 자신입니다.</li>
+<li>단축어에 ‘URL 콘텐츠 가져오기’를 추가합니다. 주소는 <code>https://서버이름:8444/notifications</code>입니다. 설치한 수집 포트에 맞춰 변경하세요.</li>
+<li>방식은 POST(제출), 요청 본문은 JSON(키와 값으로 구성된 텍스트), 머리글은 <code>Authorization</code>에 <code>Bearer 기기인증키</code>를 지정합니다.</li>
+<li>먼저 아래 가상 값을 보내세요. 시험 요청도 원본으로 저장됩니다. 응답의 accepted는 신규 저장, duplicate는 중복입니다. 같은 전송 번호에 다른 내용은 409(충돌), 폐기된 인증은 401(인증 실패)입니다.</li>
+</ol>
+<pre>{"delivery_id":"test-001","app":"시험 앱","body":"첫 연결 시험"}</pre>
+<p>자동화에서 직접 선택한 앱의 Notification(알림) 속성을 연결하세요. App은 app, Title은 title, Subtitle은 subtitle, Body는 body, Sender는 sender입니다. Date의 의미나 시간대가 불확실하면 date_text로 보존하세요.</p>
+<p>새 알림마다 고유 번호를 한 번 생성해 delivery_id로 넣으세요. 재시도에는 최초 번호와 날짜를 포함한 같은 입력을 사용하세요. 실행을 다시 시작하면 새 번호가 만들어질 수 있습니다. 자동 복구는 실기기에서 확인되지 않았습니다.</p>

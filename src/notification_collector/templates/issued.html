@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block body %}
+<h1>{{ name }} · #{{ id }}</h1>
+<section>
+<h2>기기 인증키</h2>
+<p>이 화면에서만 표시됩니다. 아래 값을 단축어의 Authorization 머리글에 넣어 주세요. 분실하면 인증을 폐기하고 다시 발급하세요.</p>
+<pre>Bearer {{ token }}</pre>
+{% include 'shortcut.html' %}
+<a class="button" href="/devices">수신 결과 확인</a>
+</section>
+{% endblock %}
