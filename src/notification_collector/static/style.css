@@ -55,3 +55,17 @@ dd {margin-bottom:12px}
 h1 {font-size:24px}
 .filters label {min-width:100%}
 }
+.heading {margin-bottom:20px}
+.heading h1 {margin:0}
+.off {background:#e9eff5;color:#465971}
+.editor {max-width:840px;margin:auto}
+.editor h2:not(:first-child) {margin-top:24px}
+.editor .filters {margin:16px 0 6px}
+.editor .wide {flex:3}
+.editor input[name$=pattern] {font-family:ui-monospace,monospace}
+.check {display:flex;align-items:center;gap:10px;font-size:16px;margin-bottom:8px}
+.check input {width:20px;height:20px;min-height:0;margin:0;accent-color:#007568}
+@media(max-width:680px) {
+nav {justify-content:space-between;gap:8px}
+.editor label {min-width:0}
+}
