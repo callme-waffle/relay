@@ -31,3 +31,19 @@ def test_issue_revoke(admin, ingest, path):
     with connect(path) as db:
         assert db.execute("SELECT count(*) FROM notifications").fetchone()[0] == 1
         assert db.execute("SELECT token_digest FROM devices").fetchone()[0] is None
+
+
+def test_rejected_status_does_not_replace_last_success(admin, device, path):
+    item = {"delivery_id": "sample", "body": "처음"}
+    assert device.post("/notifications", json=item).status_code == 201
+    with connect(path) as db:
+        last = db.execute("SELECT last_received FROM devices").fetchone()[0]
+    for payload, status, text in [
+        (dict(item, body="두 번째"), 409, "전송 번호 충돌"),
+        ({}, 422, "입력 형식 오류"),
+    ]:
+        assert device.post("/notifications", json=payload).status_code == status
+        assert text in admin.get("/devices").text
+        with connect(path) as db:
+            assert db.execute("SELECT last_received FROM devices").fetchone()[0] == last
+            assert db.execute("SELECT count(*) FROM notifications").fetchone()[0] == 1
