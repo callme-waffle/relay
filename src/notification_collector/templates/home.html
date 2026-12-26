@@ -1,5 +1,14 @@
 {% extends 'base.html' %}
 {% block body %}
 <h1>알림 보관함</h1>
-<section><h2>기기 연결</h2><a href="/devices">기기 관리로 이동 →</a></section>
+<section>
+<h2>기기 연결</h2><p>기기별 인증키를 발급하고 단축어에서 보낸 시험 알림의 수신 결과를 확인하세요.</p>
+<a class="button" href="/devices">기기 관리 →</a>
+</section>
+<section><h2>원본 검색</h2>
+<form class="filters" action="/notifications">
+<label>키워드<input name="q" placeholder="앱, 제목, 부제목, 본문, 발송지"></label>
+<button>검색</button><a href="/notifications">전체 보기</a>
+</form></section>
+<section><h2>보관 정책</h2><a href="/retention">보관 한도와 삭제 예상량 확인 →</a></section>
 {% endblock %}

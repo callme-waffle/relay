@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}원본 #{{ row.id }} · 알림 보관함{% endblock %}
+{% block body %}
+<div class="row"><h1>알림 원본 #{{ row.id }}</h1><a href="/notifications">원본 목록</a></div>
+<section>
+<h2>저장 정보</h2>
+<dl><dt>서버 저장 시각</dt><dd>{{ row.stored_at|timestamp }}</dd>
+<dt>기기</dt><dd>{{ row.name }} · #{{ row.device_id }}</dd>
+<dt>원본 용량</dt><dd>{{ row.size }}바이트</dd></dl>
+</section>
+<section>
+<h2>기기가 보낸 값</h2>
+<dl>{% for key,label in fields.items() %}
+<dt>{{ label }}</dt>
+<dd>{% if key not in payload %}<small>미제공</small>{% elif payload[key] is none %}<small>값 없음 (null)</small>{% elif payload[key]=='' %}<small>빈 문자열</small>{% else %}{{ payload[key] }}{% endif %}</dd>
+{% endfor %}</dl>
+<details><summary>전송 원본 보기</summary><pre>{{ row.payload }}</pre></details>
+</section>
+{% endblock %}
