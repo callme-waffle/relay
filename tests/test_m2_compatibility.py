@@ -30,3 +30,24 @@ def test_upgrade_m2_pending_job(path):
         assert db.execute("SELECT count(*) FROM rule_runs").fetchone()[0] == 0
         assert db.execute("SELECT capacity FROM retention").fetchone()[0] == 1000
         assert not db.execute("PRAGMA foreign_key_check").fetchall()
+
+
+def test_concurrent_first_start(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    with ThreadPoolExecutor(4) as pool:
+        for n in range(10):
+            path = tmp_path / f"first-{n}.sqlite"
+            barrier = Barrier(4)
+
+            def start(path=path, barrier=barrier):
+                barrier.wait(timeout=5)
+                initialize(path)
+
+            futures = [pool.submit(start) for _ in range(4)]
+            for future in futures:
+                future.result()
+            with connect(path) as db:
+                assert db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+                assert db.execute("SELECT count(*) FROM retention").fetchone()[0] == 1
