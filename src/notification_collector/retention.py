@@ -13,6 +13,7 @@ from .database import connect, now
 
 router = APIRouter()
 DAY = 86400 * 1000000
+INTERVAL = 60
 
 
 @dataclass(frozen=True)
@@ -162,7 +163,7 @@ def cleanup_after_write(path):
 async def periodic(path, stop):
     while not stop.is_set():
         try:
-            await asyncio.wait_for(stop.wait(), timeout=60)
+            await asyncio.wait_for(stop.wait(), timeout=INTERVAL)
         except TimeoutError:
             await asyncio.to_thread(cleanup_after_write, path)
 
