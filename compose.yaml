@@ -15,6 +15,7 @@ services:
     ports:
       - "${ADMIN_BIND:-127.0.0.1}:${ADMIN_PORT:-8443}:8443"
     environment:
+      COMPOSE_ADMIN_BIND: ${ADMIN_BIND:-127.0.0.1}
       ADMIN_NETWORKS: ${ADMIN_NETWORKS:-127.0.0.1/32,::1/128}
     secrets:
       - admin_password
