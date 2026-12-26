@@ -13,6 +13,20 @@ CREATE TABLE IF NOT EXISTS sessions (
     csrf TEXT NOT NULL,
     expires INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS retention (
+    id INTEGER PRIMARY KEY CHECK(id=1),
+    days INTEGER CHECK(days>0),
+    capacity INTEGER CHECK(capacity>0),
+    revision INTEGER NOT NULL DEFAULT 0
+);
+INSERT OR IGNORE INTO retention(id) VALUES(1);
+CREATE TABLE IF NOT EXISTS previews (
+    session TEXT PRIMARY KEY REFERENCES sessions(digest) ON DELETE CASCADE,
+    token TEXT NOT NULL,
+    days INTEGER,
+    capacity INTEGER,
+    fingerprint TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS devices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,

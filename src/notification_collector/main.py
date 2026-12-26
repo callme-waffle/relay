@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, devices, ingestion, notifications
+from . import auth, devices, ingestion, notifications, retention
 from .database import connect, initialize
 
 ROOT = Path(__file__).parent
@@ -26,6 +26,7 @@ def create_app(path, role, *, networks="127.0.0.1/32,::1/128", password_file=Non
     pages.env.filters["timestamp"] = devices.timestamp
     app.include_router(devices.router)
     app.include_router(notifications.router)
+    app.include_router(retention.router)
     app.mount("/static", StaticFiles(directory=ROOT / "static"))
 
     @app.get("/login")

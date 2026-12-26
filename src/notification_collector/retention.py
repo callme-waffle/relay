@@ -1,0 +1,122 @@
+import secrets
+from dataclasses import dataclass
+
+from fastapi import APIRouter, Form, Request
+from fastapi.responses import RedirectResponse
+
+from .auth import COOKIE, digest
+from .database import connect, now
+
+router = APIRouter()
+DAY = 86400 * 1000000
+
+
+@dataclass(frozen=True)
+class Policy:
+    days: int | None = None
+    capacity: int | None = None
+
+    @property
+    def label(self):
+        parts = []
+        if self.days:
+            parts.append(f"{self.days:,}일")
+        if self.capacity:
+            parts.append(f"{self.capacity:,}바이트")
+        return " 또는 ".join(parts) or "영구 보관"
+
+
+def current(db):
+    row = db.execute("SELECT * FROM retention WHERE id=1").fetchone()
+    return Policy(row["days"], row["capacity"]), row["revision"]
+
+
+def total_size(db):
+    return db.execute("SELECT coalesce(sum(size),0) FROM notifications").fetchone()[0]
+
+
+def candidates(db, policy, instant):
+    if not policy.days and not policy.capacity:
+        return []
+    cutoff = instant - policy.days * DAY if policy.days else None
+    excess = total_size(db) - policy.capacity if policy.capacity else 0
+    selected = []
+    for row in db.execute("SELECT id,stored_at,size FROM notifications ORDER BY stored_at,id"):
+        if excess <= 0 and (cutoff is None or row["stored_at"] > cutoff):
+            break
+        selected.append((row["id"], row["size"]))
+        excess -= row["size"]
+    return selected
+
+
+def screen(request, error=None, status=200, **data):
+    with connect(request.app.state.db) as db:
+        policy, _ = current(db)
+        total = total_size(db)
+    return request.app.state.pages.TemplateResponse(
+        request,
+        "retention.html",
+        {"policy": policy, "total": total, "error": error, **data},
+        status_code=status,
+    )
+
+
+@router.get("/retention")
+def settings(request: Request):
+    return screen(request)
+
+
+def positive(value):
+    if not value.strip():
+        return None
+    if not value.isdecimal() or not 0 < int(value) <= 2**63 - 1:
+        raise ValueError
+    return int(value)
+
+
+def session(request):
+    return digest(request.cookies[COOKIE])
+
+
+@router.post("/retention/preview")
+def preview(request: Request, days: str = Form(""), capacity: str = Form("")):
+    try:
+        policy = Policy(positive(days), positive(capacity))
+    except ValueError:
+        return screen(request, "한도는 양의 정수로 입력하거나 비워 주세요.", 400)
+    token = secrets.token_urlsafe()
+    with connect(request.app.state.db, write=True) as db:
+        _, revision = current(db)
+        rows = candidates(db, policy, now())
+        db.execute(
+            "INSERT OR REPLACE INTO previews VALUES(?,?,?,?,?)",
+            (session(request), token, policy.days, policy.capacity, digest(repr((revision, rows)))),
+        )
+    return screen(
+        request, proposal=policy, token=token, count=len(rows), size=sum(row[1] for row in rows)
+    )
+
+
+@router.post("/retention/{action}")
+def confirm(request: Request, action: str, token: str = Form(...)):
+    with connect(request.app.state.db, write=True) as db:
+        ticket = db.execute(
+            "SELECT * FROM previews WHERE session=? AND token=?", (session(request), token)
+        ).fetchone()
+        if ticket and action in ("apply", "cancel"):
+            db.execute("DELETE FROM previews WHERE session=?", (session(request),))
+            if action == "cancel":
+                return RedirectResponse("/retention", 303)
+            policy = Policy(ticket["days"], ticket["capacity"])
+            _, revision = current(db)
+            instant = now()
+            rows = candidates(db, policy, instant)
+            if digest(repr((revision, rows))) == ticket["fingerprint"]:
+                db.execute(
+                    "UPDATE retention SET days=?,capacity=?,revision=revision+1 WHERE id=1",
+                    (policy.days, policy.capacity),
+                )
+                return RedirectResponse("/retention", 303)
+    return screen(
+        request, "미리보기가 만료되었거나 삭제 대상이 변경되었습니다. 다시 확인해 주세요.", 409
+    )
