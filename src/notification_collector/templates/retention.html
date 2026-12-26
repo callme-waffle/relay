@@ -4,14 +4,14 @@
 <h1>보관 정책</h1>
 <section>
 <div class="row"><h2>현재 설정</h2><span class="badge">{{ policy.label }}</span></div>
-<p>보관 중인 원본 <strong>{{ "{:,}".format(total) }}바이트</strong></p>
-<small>문자 인코딩 방식인 UTF-8로 계산한 원본 크기의 합계입니다. 데이터베이스 파일 크기와 다를 수 있습니다.</small>
+<p>보관 중인 원본과 추출 결과 <strong>{{ "{:,}".format(total) }}바이트</strong></p>
+<small>문자 인코딩 방식인 UTF-8로 계산한 원본과 추출 결과 크기의 합계입니다. 데이터베이스 파일 크기와 다를 수 있습니다.</small>
 </section>
 {% if proposal %}
 <section>
 <h2>변경 후 · {{ proposal.label }}</h2>
 <p>삭제 예상 <strong>{{ count }}건 · {{ "{:,}".format(size) }}바이트</strong></p>
-{% if count %}<p role="alert">적용하면 대상 원본과 대기 작업이 즉시 삭제됩니다. 이 작업은 되돌릴 수 없습니다.</p>{% endif %}
+{% if count %}<p role="alert">적용하면 대상 원본과 처리 작업, 실행 기록, 추출 결과가 즉시 삭제됩니다. 이 작업은 되돌릴 수 없습니다.</p>{% endif %}
 <form class="row" method="post" action="/retention/cancel">{{ csrf() }}
 <input type="hidden" name="token" value="{{ token }}">
 <button class="secondary">취소</button>
