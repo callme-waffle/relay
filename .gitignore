@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+
+# Local settings and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Keep unredacted device captures out of version control.
+private/
+tests/fixtures/**/raw/
