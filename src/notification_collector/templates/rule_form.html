@@ -32,6 +32,7 @@
 </div>
 <small>필수로 지정하지 않은 항목은 선택 사항입니다. 추출한 값이 하나도 없으면 실패합니다.<br>원본 전달에는 연결별 허용이 필요합니다. 현재 외부 전송 기능은 제공하지 않습니다.</small>
 </section>
+{% include "rule_preview.html" %}
 <section>
 <label class="check"><input type="checkbox" name="active" value="true"{% if active %} checked{% endif %}> 저장 후 이 규칙을 활성화합니다</label>
 <p class="muted">저장한 버전은 이후 수신하는 알림에만 적용됩니다. 체크를 해제하면 규칙이 비활성화됩니다.</p>

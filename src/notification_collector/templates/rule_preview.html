@@ -1,0 +1,24 @@
+<section id="preview">
+<h2>3. 보관 원본으로 시험하기</h2>
+<p class="muted">작성 중인 규칙을 한 번 실행합니다. 시험 결과를 저장하거나 외부로 보내지 않습니다.</p>
+{% if recent %}
+<label>최근 원본 30건<select name="recent_id">
+<option value="">원본 선택</option>
+{% for row in recent %}<option value="{{ row.id }}"{% if row.id==target and not original_id %} selected{% endif %}>#{{ row.id }} · {{ row.app or '앱 이름 없음' }} · {{ row.title or '' }} · {{ row.stored_at|timestamp }}</option>{% endfor %}
+</select></label>
+<div class="filters">
+<label>또는 원본 번호 직접 입력<input name="original_id" inputmode="numeric" value="{{ original_id }}" placeholder="입력한 번호 우선"></label>
+<a href="/notifications" target="_blank" rel="noopener">원본 검색 ↗</a>
+<button formaction="/rules/preview#preview" class="secondary" formnovalidate>시험 실행</button>
+</div>
+{% else %}<p>보관 중인 원본이 없습니다. 기기에서 시험 알림을 먼저 보내 주세요.</p>{% endif %}
+{% if result %}
+<hr>
+<h2>원본 #{{ target }} · {{ statuses[result.status] }}</h2>
+{% if result.status=='unmatched' %}<p>조건에 맞지 않아 추출과 실패 동작을 건너뛰었습니다.</p>
+{% elif result.status=='success' %}<dl>{% for k,v in result['values'].items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+{% else %}<p>{{ errors[result.error] }}</p>
+{% if result.action %}<small>지정한 실패 동작 · {{ actions[result.action] }}</small>{% endif %}
+{% endif %}
+{% endif %}
+</section>
