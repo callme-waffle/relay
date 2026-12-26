@@ -1,0 +1,31 @@
+x-server: &server
+  build: .
+  image: notification-collector:local
+  volumes:
+    - storage:/data
+    - ${CERT_DIR:-./private/tls}:/tls:ro
+  read_only: true
+  tmpfs:
+    - /tmp
+
+services:
+  admin:
+    <<: *server
+    command: ["admin"]
+    ports:
+      - "${ADMIN_BIND:-127.0.0.1}:${ADMIN_PORT:-8443}:8443"
+    environment:
+      ADMIN_NETWORKS: ${ADMIN_NETWORKS:-127.0.0.1/32,::1/128}
+    secrets:
+      - admin_password
+  ingest:
+    <<: *server
+    command: ["ingest"]
+    ports:
+      - "${INGEST_BIND:-127.0.0.1}:${INGEST_PORT:-8444}:8443"
+
+volumes:
+  storage:
+secrets:
+  admin_password:
+    file: ${ADMIN_PASSWORD_FILE:-./private/admin_password}

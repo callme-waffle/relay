@@ -11,3 +11,14 @@
 # Keep unredacted device captures out of version control.
 private/
 tests/fixtures/**/raw/
+
+# Local runtime and test output
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage
+*.sqlite*
+*.db
+*.db-*
+*.crt
