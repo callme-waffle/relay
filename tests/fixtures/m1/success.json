@@ -1,0 +1,152 @@
+[
+  {
+    "id": "shipping",
+    "requests": [
+      {
+        "device": "test-device",
+        "input": {
+          "delivery_id": "sample-001",
+          "app": "예시배송",
+          "title": "배송 시작",
+          "body": "배송 시작 · 주문번호 4821 · 오늘 도착 예정",
+          "received_at": "2026-01-02T09:00:00+09:00"
+        }
+      }
+    ],
+    "rules": [
+      {
+        "id": "orders",
+        "version": 1,
+        "when": {
+          "app": "예시배송",
+          "field": "title",
+          "pattern": "^배송 시작$"
+        },
+        "extract": {
+          "field": "body",
+          "pattern": "(?P<phase>배송 시작) · 주문번호 (?P<order_no>[0-9]+)",
+          "required": ["order_no"]
+        },
+        "on_failure": "record"
+      }
+    ],
+    "tools": [
+      {
+        "id": "lookup",
+        "rule": "orders",
+        "fields": ["order_no"]
+      },
+      {
+        "id": "summary",
+        "rule": "orders",
+        "fields": ["phase"]
+      }
+    ],
+    "targets": [
+      {
+        "id": "east",
+        "rule": "orders",
+        "fields": ["order_no"]
+      },
+      {
+        "id": "west",
+        "rule": "orders",
+        "fields": ["order_no"]
+      }
+    ],
+    "expected": {
+      "receipts": ["accepted"],
+      "stored": 1,
+      "jobs": 1,
+      "runs": [
+        {
+          "rule": "orders",
+          "version": 1,
+          "status": "success",
+          "values": {
+            "phase": "배송 시작",
+            "order_no": "4821"
+          }
+        }
+      ],
+      "queries": {
+        "lookup": [
+          {"order_no": "4821"}
+        ],
+        "summary": [
+          {"phase": "배송 시작"}
+        ]
+      },
+      "send_counts": {
+        "east": 1,
+        "west": 1
+      }
+    }
+  },
+  {
+    "id": "classroom",
+    "requests": [
+      {
+        "device": "test-device",
+        "input": {
+          "delivery_id": "sample-002",
+          "app": "예시캠퍼스",
+          "sender": "교육팀",
+          "body": "강의 안내 · 강의실 B07"
+        }
+      }
+    ],
+    "rules": [
+      {
+        "id": "sessions",
+        "version": 1,
+        "when": {
+          "sender": "교육팀",
+          "field": "body",
+          "pattern": "^강의 안내"
+        },
+        "extract": {
+          "field": "body",
+          "pattern": "강의실 (?P<room>[A-Z][0-9]+)",
+          "required": ["room"]
+        },
+        "on_failure": "record"
+      }
+    ],
+    "tools": [
+      {
+        "id": "room-search",
+        "rule": "sessions",
+        "fields": ["room"]
+      }
+    ],
+    "targets": [
+      {
+        "id": "notice",
+        "rule": "sessions",
+        "fields": ["room"]
+      }
+    ],
+    "expected": {
+      "receipts": ["accepted"],
+      "stored": 1,
+      "jobs": 1,
+      "runs": [
+        {
+          "rule": "sessions",
+          "version": 1,
+          "status": "success",
+          "values": {"room": "B07"}
+        }
+      ],
+      "queries": {
+        "room-search": [
+          {"room": "B07"}
+        ]
+      },
+      "send_counts": {
+        "notice": 1
+      }
+    }
+  }
+]

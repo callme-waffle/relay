@@ -1,0 +1,110 @@
+[
+  {
+    "id": "same-content",
+    "requests": [
+      {
+        "device": "test-device",
+        "input": {
+          "delivery_id": "sample-001",
+          "app": "예시배송",
+          "title": "배송 시작",
+          "body": "배송 시작 · 주문번호 4821 · 오늘 도착 예정",
+          "received_at": "2026-01-02T09:00:00+09:00"
+        }
+      },
+      {
+        "device": "test-device",
+        "input": {
+          "delivery_id": "sample-003",
+          "app": "예시배송",
+          "title": "배송 시작",
+          "body": "배송 시작 · 주문번호 4821 · 오늘 도착 예정",
+          "received_at": "2026-01-02T09:00:00+09:00"
+        }
+      }
+    ],
+    "rules": [
+      {
+        "id": "orders",
+        "version": 1,
+        "when": {
+          "app": "예시배송",
+          "field": "title",
+          "pattern": "^배송 시작$"
+        },
+        "extract": {
+          "field": "body",
+          "pattern": "(?P<phase>배송 시작) · 주문번호 (?P<order_no>[0-9]+)",
+          "required": ["order_no"]
+        },
+        "on_failure": "record"
+      }
+    ],
+    "tools": [
+      {
+        "id": "lookup",
+        "rule": "orders",
+        "fields": ["order_no"]
+      },
+      {
+        "id": "summary",
+        "rule": "orders",
+        "fields": ["phase"]
+      }
+    ],
+    "targets": [
+      {
+        "id": "east",
+        "rule": "orders",
+        "fields": ["order_no"]
+      },
+      {
+        "id": "west",
+        "rule": "orders",
+        "fields": ["order_no"]
+      }
+    ],
+    "expected": {
+      "receipts": [
+        "accepted",
+        "accepted"
+      ],
+      "stored": 2,
+      "jobs": 2,
+      "runs": [
+        {
+          "rule": "orders",
+          "version": 1,
+          "status": "success",
+          "values": {
+            "phase": "배송 시작",
+            "order_no": "4821"
+          }
+        },
+        {
+          "rule": "orders",
+          "version": 1,
+          "status": "success",
+          "values": {
+            "phase": "배송 시작",
+            "order_no": "4821"
+          }
+        }
+      ],
+      "queries": {
+        "lookup": [
+          {"order_no": "4821"},
+          {"order_no": "4821"}
+        ],
+        "summary": [
+          {"phase": "배송 시작"},
+          {"phase": "배송 시작"}
+        ]
+      },
+      "send_counts": {
+        "east": 2,
+        "west": 2
+      }
+    }
+  }
+]

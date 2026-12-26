@@ -1,0 +1,154 @@
+[
+  {
+    "id": "title-mismatch",
+    "requests": [
+      {
+        "device": "test-device",
+        "input": {
+          "delivery_id": "sample-001",
+          "app": "예시배송",
+          "title": "배송 완료",
+          "body": "배송 시작 · 주문번호 4821 · 오늘 도착 예정",
+          "received_at": "2026-01-02T09:00:00+09:00"
+        }
+      }
+    ],
+    "rules": [
+      {
+        "id": "orders",
+        "version": 1,
+        "when": {
+          "app": "예시배송",
+          "field": "title",
+          "pattern": "^배송 시작$"
+        },
+        "extract": {
+          "field": "body",
+          "pattern": "(?P<phase>배송 시작) · 주문번호 (?P<order_no>[0-9]+)",
+          "required": ["order_no"]
+        },
+        "on_failure": "record"
+      }
+    ],
+    "tools": [
+      {
+        "id": "lookup",
+        "rule": "orders",
+        "fields": ["order_no"]
+      },
+      {
+        "id": "summary",
+        "rule": "orders",
+        "fields": ["phase"]
+      }
+    ],
+    "targets": [
+      {
+        "id": "east",
+        "rule": "orders",
+        "fields": ["order_no"]
+      },
+      {
+        "id": "west",
+        "rule": "orders",
+        "fields": ["order_no"]
+      }
+    ],
+    "expected": {
+      "receipts": ["accepted"],
+      "stored": 1,
+      "jobs": 1,
+      "runs": [
+        {
+          "rule": "orders",
+          "version": 1,
+          "status": "unmatched"
+        }
+      ],
+      "queries": {
+        "lookup": [],
+        "summary": []
+      },
+      "send_counts": {
+        "east": 0,
+        "west": 0
+      }
+    }
+  },
+  {
+    "id": "other-source",
+    "requests": [
+      {
+        "device": "test-device",
+        "input": {
+          "delivery_id": "sample-001",
+          "app": "예시게시판",
+          "title": "배송 시작",
+          "body": "배송 시작 · 주문번호 4821 · 오늘 도착 예정",
+          "received_at": "2026-01-02T09:00:00+09:00"
+        }
+      }
+    ],
+    "rules": [
+      {
+        "id": "orders",
+        "version": 1,
+        "when": {
+          "app": "예시배송",
+          "field": "title",
+          "pattern": "^배송 시작$"
+        },
+        "extract": {
+          "field": "body",
+          "pattern": "(?P<phase>배송 시작) · 주문번호 (?P<order_no>[0-9]+)",
+          "required": ["order_no"]
+        },
+        "on_failure": "record"
+      }
+    ],
+    "tools": [
+      {
+        "id": "lookup",
+        "rule": "orders",
+        "fields": ["order_no"]
+      },
+      {
+        "id": "summary",
+        "rule": "orders",
+        "fields": ["phase"]
+      }
+    ],
+    "targets": [
+      {
+        "id": "east",
+        "rule": "orders",
+        "fields": ["order_no"]
+      },
+      {
+        "id": "west",
+        "rule": "orders",
+        "fields": ["order_no"]
+      }
+    ],
+    "expected": {
+      "receipts": ["accepted"],
+      "stored": 1,
+      "jobs": 1,
+      "runs": [
+        {
+          "rule": "orders",
+          "version": 1,
+          "status": "unmatched"
+        }
+      ],
+      "queries": {
+        "lookup": [],
+        "summary": []
+      },
+      "send_counts": {
+        "east": 0,
+        "west": 0
+      }
+    }
+  }
+]
