@@ -8,7 +8,7 @@ from .database import connect, now
 from .notifications import FIELDS
 from .rule_engine import FIELDS as RULE_FIELDS
 from .rule_engine import execute
-from .rule_policy import ACTIONS, ERRORS
+from .rule_policy import ACTIONS, ERRORS, STATUS, process
 
 router = APIRouter(prefix="/rules")
 CURRENT = """SELECT r.*,v.definition,v.created_at FROM rules r JOIN rule_versions v
@@ -51,8 +51,21 @@ def versions(request: Request, rid: int):
 
 
 def editor(request, rule, rid=0, revision=0, active=False, **data):
+    with connect(request.app.state.db) as db:
+        recent = db.execute("""SELECT id,stored_at,substr(json_extract(payload,'$.app'),1,24) app,
+        substr(coalesce(nullif(json_extract(payload,'$.title'),''),json_extract(payload,'$.body')),1,40) title
+        FROM notifications ORDER BY stored_at DESC,id DESC LIMIT 30""").fetchall()
     return render(
-        request, "rule_form.html", rule=rule, rid=rid, revision=revision, active=active, **data
+        request,
+        "rule_form.html",
+        recent=recent,
+        statuses=STATUS,
+        errors=ERRORS,
+        rule=rule,
+        rid=rid,
+        revision=revision,
+        active=active,
+        **data,
     )
 
 
@@ -104,6 +117,30 @@ def definition(
         },
         "on_failure": on_failure,
     }
+
+
+@router.post("/preview")
+def preview(
+    request: Request,
+    rule: Annotated[dict, Depends(definition)],
+    rid: int = Form(0),
+    revision: int = Form(0),
+    active: bool = Form(False),
+    recent_id: str = Form(""),
+    original_id: str = Form(""),
+):
+    target = original_id.strip() or recent_id
+    args = (request, rule, rid, revision, active)
+    if not target.isdecimal() or len(target) > 19 or int(target) > 2**63 - 1:
+        return editor(*args, error="시험할 원본을 선택해 주세요.", status=400)
+    with connect(request.app.state.db) as db:
+        row = db.execute("SELECT payload FROM notifications WHERE id=?", (int(target),)).fetchone()
+    if not row:
+        return editor(*args, error="보관 중인 원본을 찾을 수 없습니다.", status=404)
+    if rule["on_failure"] not in ACTIONS:
+        return editor(*args, error="실패 동작을 선택해 주세요.", status=400)
+    result = process(rule, json.loads(row[0]), source="test")
+    return editor(*args, result=result, target=int(target), original_id=original_id)
 
 
 @router.post("/save")
