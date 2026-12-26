@@ -67,5 +67,5 @@ h1 {font-size:24px}
 .check input {width:20px;height:20px;min-height:0;margin:0;accent-color:#007568}
 @media(max-width:680px) {
 nav {justify-content:space-between;gap:8px}
-.editor label {min-width:0}
+.editor .filters label {flex-basis:100%;min-width:0}
 }
