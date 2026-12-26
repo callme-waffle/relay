@@ -1,7 +1,7 @@
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
-from time import time_ns
+from time import monotonic, sleep, time_ns
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (
@@ -116,7 +116,20 @@ def initialize(path):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with connect(path) as db:
         db.commit()
-        db.execute("PRAGMA journal_mode=WAL")
+        # SQLite can return SQLITE_BUSY immediately on simultaneous journal changes,
+        # even when the connection has a busy timeout.
+        deadline = monotonic() + 15
+        while True:
+            try:
+                db.execute("PRAGMA journal_mode=WAL").fetchone()
+                break
+            except sqlite3.OperationalError as exc:
+                if (
+                    getattr(exc, "sqlite_errorcode", None) != sqlite3.SQLITE_BUSY
+                    or monotonic() >= deadline
+                ):
+                    raise
+                sleep(0.05)
         db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA)
         # The admin and ingest services may initialize the same M2 file concurrently.
         columns = {row["name"] for row in db.execute("PRAGMA table_info(jobs)")}
