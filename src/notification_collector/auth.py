@@ -60,7 +60,7 @@ def restrict(app, networks):
             return PlainTextResponse("접근 불가", 403)
         if not any(peer in n for n in allowed):
             return PlainTextResponse("접근 불가", 403)
-        if request.url.path != "/login":
+        if request.url.path not in ("/login", "/static/style.css"):
             with connect(app.state.db) as db:
                 row = db.execute(
                     "SELECT csrf FROM sessions WHERE digest=? AND expires>?",
