@@ -1,0 +1,108 @@
+import json
+import re
+from datetime import datetime
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
+
+from .auth import digest
+from .database import connect, now
+
+router = APIRouter()
+CONTENT = {"app", "title", "subtitle", "body", "sender"}
+FIELDS = CONTENT | {"received_at", "date_text", "delivery_id"}
+
+
+def canonical(data):
+    return json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def delivery_digest(device_id, delivery_id):
+    return digest(canonical([device_id, delivery_id]))
+
+
+def unique_fields(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError
+    return result
+
+
+def parse(raw):
+    data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields)
+    if not isinstance(data, dict) or data.keys() - FIELDS:
+        raise ValueError
+    if any(v is not None and not isinstance(v, str) for v in data.values()):
+        raise ValueError
+    if not (data.get("delivery_id") or "").strip():
+        raise ValueError
+    if not any((data.get(k) or "").strip() for k in CONTENT):
+        raise ValueError
+    date = data.get("received_at")
+    if date is not None:
+        if not re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
+            date,
+        ):
+            raise ValueError
+        datetime.fromisoformat(date)
+    payload = canonical(data)
+    return data["delivery_id"], payload, len(payload.encode())
+
+
+def authenticate(db, token_digest):
+    device = db.execute(
+        "SELECT id FROM devices WHERE token_digest=? AND revoked_at IS NULL", (token_digest,)
+    ).fetchone()
+    if not device:
+        raise HTTPException(401, "기기 인증 실패")
+    return device[0]
+
+
+def store(path, token_digest, delivery_id, payload, size):
+    with connect(path, write=True) as db:
+        device = authenticate(db, token_digest)
+        instant = now()
+        key = (device, delivery_id)
+        if db.execute(
+            "SELECT 1 FROM deleted_deliveries WHERE digest=? AND expires>?",
+            (delivery_digest(*key), instant),
+        ).fetchone():
+            return JSONResponse({"status": "deleted"}, 410)
+        row = db.execute(
+            "SELECT id,payload FROM notifications WHERE device_id=? AND delivery_id=?", key
+        ).fetchone()
+        if row:
+            if row["payload"] != payload:
+                return JSONResponse({"status": "conflict"}, 409)
+            nid, status, code = row["id"], "duplicate", 200
+        else:
+            nid = db.execute(
+                "INSERT INTO notifications(device_id,delivery_id,payload,size,stored_at) VALUES(?,?,?,?,?)",
+                (*key, payload, size, instant),
+            ).lastrowid
+            db.execute("INSERT INTO jobs(notification_id) VALUES(?)", (nid,))
+            status, code = "accepted", 201
+        db.execute(
+            "UPDATE devices SET last_received=?,last_status=? WHERE id=?", (instant, status, device)
+        )
+    return JSONResponse({"status": status, "notification_id": nid}, code)
+
+
+@router.post("/notifications")
+async def receive(request: Request):
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise HTTPException(401, "기기 인증 실패")
+    path = request.app.state.db
+    key = digest(token)
+    with connect(path) as db:
+        authenticate(db, key)
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        raise HTTPException(415, "JSON 형식이 필요합니다.")
+    try:
+        values = parse(await request.body())
+    except (ValueError, RecursionError):
+        raise HTTPException(422, "알림 항목을 확인해 주세요.") from None
+    return await run_in_threadpool(store, path, key, *values)

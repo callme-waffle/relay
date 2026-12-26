@@ -13,6 +13,36 @@ CREATE TABLE IF NOT EXISTS sessions (
     csrf TEXT NOT NULL,
     expires INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS devices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    token_digest TEXT UNIQUE,
+    created_at INTEGER NOT NULL,
+    revoked_at INTEGER,
+    last_received INTEGER,
+    last_status TEXT
+);
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_id INTEGER NOT NULL REFERENCES devices(id),
+    delivery_id TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    stored_at INTEGER NOT NULL,
+    UNIQUE(device_id,delivery_id)
+);
+CREATE INDEX IF NOT EXISTS stored_order ON notifications(stored_at,id);
+CREATE TABLE IF NOT EXISTS jobs (
+    notification_id INTEGER PRIMARY KEY REFERENCES notifications(id) ON DELETE CASCADE,
+    source TEXT NOT NULL DEFAULT 'new',
+    rule_versions TEXT NOT NULL DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'pending'
+);
+CREATE TABLE IF NOT EXISTS deleted_deliveries (
+    digest TEXT PRIMARY KEY,
+    expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS expiry ON deleted_deliveries(expires);
 """
 
 

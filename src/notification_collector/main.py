@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth
+from . import auth, ingestion
 from .database import connect, initialize
 
 ROOT = Path(__file__).parent
@@ -16,6 +16,7 @@ def create_app(path, role, *, networks="127.0.0.1/32,::1/128", password_file=Non
     app = FastAPI(openapi_url=None)
     app.state.db = path
     if role == "ingest":
+        app.include_router(ingestion.router)
         return app
     if role != "admin":
         raise ValueError(role)
