@@ -17,7 +17,11 @@ def timestamp(us):
 
 
 @router.get("/devices")
-def devices(request: Request, error=None):
+def devices(request: Request):
+    return device_list(request)
+
+
+def device_list(request, error=None):
     with connect(request.app.state.db) as db:
         items = db.execute(
             "SELECT id,name,created_at,revoked_at,last_received,last_status FROM devices ORDER BY id DESC"
@@ -31,7 +35,7 @@ def devices(request: Request, error=None):
 def issue(request: Request, name: str = Form("")):
     name = name.strip()
     if not name:
-        return devices(request, "기기 이름을 입력해 주세요.")
+        return device_list(request, "기기 이름을 입력해 주세요.")
     token = secrets.token_urlsafe(32)
     with connect(request.app.state.db, write=True) as db:
         device_id = db.execute(

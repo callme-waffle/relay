@@ -66,12 +66,14 @@ def store(path, token_digest, delivery_id, payload, size):
             "SELECT 1 FROM deleted_deliveries WHERE digest=? AND expires>?",
             (delivery_digest(*key), instant),
         ).fetchone():
+            db.execute("UPDATE devices SET last_status='deleted' WHERE id=?", (device,))
             return JSONResponse({"status": "deleted"}, 410)
         row = db.execute(
             "SELECT id,payload FROM notifications WHERE device_id=? AND delivery_id=?", key
         ).fetchone()
         if row:
             if row["payload"] != payload:
+                db.execute("UPDATE devices SET last_status='conflict' WHERE id=?", (device,))
                 return JSONResponse({"status": "conflict"}, 409)
             nid, status, code = row["id"], "duplicate", 200
         else:
@@ -89,6 +91,14 @@ def store(path, token_digest, delivery_id, payload, size):
     return JSONResponse({"status": status, "notification_id": nid}, code)
 
 
+def record_invalid(path, key):
+    with connect(path, write=True) as db:
+        db.execute(
+            "UPDATE devices SET last_status='invalid' WHERE token_digest=? AND revoked_at IS NULL",
+            (key,),
+        )
+
+
 @router.post("/notifications")
 async def receive(request: Request):
     scheme, _, token = request.headers.get("authorization", "").partition(" ")
@@ -99,9 +109,11 @@ async def receive(request: Request):
     with connect(path) as db:
         authenticate(db, key)
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        await run_in_threadpool(record_invalid, path, key)
         raise HTTPException(415, "JSON 형식이 필요합니다.")
     try:
         values = parse(await request.body())
     except (ValueError, RecursionError):
+        await run_in_threadpool(record_invalid, path, key)
         raise HTTPException(422, "알림 항목을 확인해 주세요.") from None
     return await run_in_threadpool(store, path, key, *values)
