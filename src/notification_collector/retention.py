@@ -1,4 +1,8 @@
+import asyncio
+import logging
 import secrets
+import sqlite3
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 from fastapi import APIRouter, Form, Request
@@ -116,7 +120,61 @@ def confirm(request: Request, action: str, token: str = Form(...)):
                     "UPDATE retention SET days=?,capacity=?,revision=revision+1 WHERE id=1",
                     (policy.days, policy.capacity),
                 )
+                delete_rows(db, rows, instant)
                 return RedirectResponse("/retention", 303)
     return screen(
         request, "미리보기가 만료되었거나 삭제 대상이 변경되었습니다. 다시 확인해 주세요.", 409
     )
+
+
+def delivery_digest(device_id, delivery_id):
+    return digest(f"{device_id}:" + delivery_id)
+
+
+def delete_rows(db, rows, instant):
+    db.execute("DELETE FROM deleted_deliveries WHERE expires<=?", (instant,))
+    for nid, _ in rows:
+        device, delivery = db.execute(
+            "SELECT device_id,delivery_id FROM notifications WHERE id=?", (nid,)
+        ).fetchone()
+        db.execute(
+            "INSERT INTO deleted_deliveries VALUES(?,?)",
+            (delivery_digest(device, delivery), instant + 30 * DAY),
+        )
+        db.execute("DELETE FROM notifications WHERE id=?", (nid,))
+
+
+def cleanup(path):
+    with connect(path, write=True) as db:
+        instant = now()
+        policy, _ = current(db)
+        delete_rows(db, candidates(db, policy, instant), instant)
+
+
+def cleanup_after_write(path):
+    try:
+        cleanup(path)
+    except sqlite3.Error:
+        # The receipt has committed. Keep its outcome stable even if cleanup needs a retry.
+        logging.getLogger(__name__).error("보관 정리 실패. 다음 주기에 재시도합니다.")
+
+
+async def periodic(path, stop):
+    while not stop.is_set():
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=60)
+        except TimeoutError:
+            await asyncio.to_thread(cleanup_after_write, path)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    await asyncio.to_thread(cleanup, app.state.db)
+    stop = asyncio.Event()
+    task = asyncio.create_task(periodic(app.state.db, stop)) if app.state.role == "ingest" else None
+    try:
+        yield
+    finally:
+        stop.set()
+        if task:
+            await task

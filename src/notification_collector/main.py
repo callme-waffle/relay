@@ -13,7 +13,8 @@ ROOT = Path(__file__).parent
 
 def create_app(path, role, *, networks="127.0.0.1/32,::1/128", password_file=None):
     initialize(path)
-    app = FastAPI(openapi_url=None)
+    app = FastAPI(openapi_url=None, lifespan=retention.lifespan)
+    app.state.role = role
     app.state.db = path
     if role == "ingest":
         app.include_router(ingestion.router)

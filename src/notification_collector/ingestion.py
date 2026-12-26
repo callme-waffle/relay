@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .auth import digest
 from .database import connect, now
+from .retention import cleanup_after_write, delivery_digest
 
 router = APIRouter()
 CONTENT = {"app", "title", "subtitle", "body", "sender"}
@@ -16,10 +17,6 @@ FIELDS = CONTENT | {"received_at", "date_text", "delivery_id"}
 
 def canonical(data):
     return json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-
-
-def delivery_digest(device_id, delivery_id):
-    return digest(canonical([device_id, delivery_id]))
 
 
 def unique_fields(pairs):
@@ -87,6 +84,8 @@ def store(path, token_digest, delivery_id, payload, size):
         db.execute(
             "UPDATE devices SET last_received=?,last_status=? WHERE id=?", (instant, status, device)
         )
+    if status == "accepted":
+        cleanup_after_write(path)
     return JSONResponse({"status": status, "notification_id": nid}, code)
 
 
