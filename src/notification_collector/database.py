@@ -46,6 +46,23 @@ CREATE TABLE IF NOT EXISTS notifications (
     UNIQUE(device_id,delivery_id)
 );
 CREATE INDEX IF NOT EXISTS stored_order ON notifications(stored_at,id);
+CREATE TABLE IF NOT EXISTS rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    version INTEGER NOT NULL,
+    active INTEGER NOT NULL CHECK(active IN (0,1)),
+    revision INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS rule_versions (
+    rule_id INTEGER NOT NULL REFERENCES rules(id),
+    version INTEGER NOT NULL,
+    definition TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY(rule_id,version)
+);
+CREATE TRIGGER IF NOT EXISTS immutable_version BEFORE UPDATE ON rule_versions
+BEGIN SELECT RAISE(ABORT,'immutable rule'); END;
+CREATE TRIGGER IF NOT EXISTS preserve_version BEFORE DELETE ON rule_versions
+BEGIN SELECT RAISE(ABORT,'immutable rule'); END;
 CREATE TABLE IF NOT EXISTS jobs (
     notification_id INTEGER PRIMARY KEY REFERENCES notifications(id) ON DELETE CASCADE,
     source TEXT NOT NULL DEFAULT 'new',
