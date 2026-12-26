@@ -54,3 +54,15 @@ def register(path):
 def device(ingest, path):
     ingest.headers.update(register(path))
     return ingest
+
+
+def preview(admin, **limits):
+    page = admin.post("/retention/preview", data={"csrf": admin.csrf, **limits})
+    assert page.status_code == 200
+    token = re.search(r'name="token" value="([^"]+)"', page.text)[1]
+    return page.text, {"csrf": admin.csrf, "token": token}
+
+
+def apply(admin, **limits):
+    _, data = preview(admin, **limits)
+    assert admin.post("/retention/apply", data=data).status_code == 303
