@@ -3,6 +3,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from time import monotonic, sleep, time_ns
 
+from .connections import SCHEMA as CONNECTIONS
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (
     name TEXT PRIMARY KEY,
@@ -130,7 +132,7 @@ def initialize(path):
                 ):
                     raise
                 sleep(0.05)
-        db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA)
+        db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + CONNECTIONS)
         # The admin and ingest services may initialize the same M2 file concurrently.
         columns = {row["name"] for row in db.execute("PRAGMA table_info(jobs)")}
         for name in ("attempts", "available_at"):

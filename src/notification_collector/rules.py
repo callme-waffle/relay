@@ -1,11 +1,15 @@
 import json
+import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
+from .connections import applied as activation_url
+from .connections import fingerprint, impacts
 from .database import connect, now
 from .notifications import FIELDS
+from .retention import session
 from .rule_engine import FIELDS as RULE_FIELDS
 from .rule_engine import execute
 from .rule_policy import ACTIONS, ERRORS, STATUS, process
@@ -30,10 +34,13 @@ def unpack(row):
 
 
 @router.get("")
-def index(request: Request):
+def index(request: Request, applied: int = 0, revision: int = 0):
     with connect(request.app.state.db) as db:
         items = [unpack(r) for r in db.execute(CURRENT + " ORDER BY r.id DESC")]
-    return render(request, "rules.html", items=items)
+    prompt = next(
+        (i for i in items if i["id"] == applied and i["active"] and i["revision"] == revision), None
+    )
+    return render(request, "rules.html", items=items, prompt=prompt)
 
 
 @router.get("/{rid}/versions")
@@ -154,6 +161,8 @@ def save(
     rid: int = Form(0, ge=0),
     revision: int = Form(0),
     active: bool = Form(False),
+    review: bool = Form(False),
+    ticket: str = Form(""),
 ):
     result = execute(rule)
     error = ERRORS.get(result.get("error"))
@@ -162,6 +171,40 @@ def save(
     if error:
         return editor(request, rule, rid, revision, active, error=error, status=400)
     with connect(request.app.state.db, write=True) as db:
+        previous = db.execute(
+            CURRENT + " WHERE r.id=? AND r.revision=?", (rid, revision)
+        ).fetchone()
+        if rid and not previous:
+            raise HTTPException(409, CONFLICT)
+        links = impacts(db, rid, result["names"])
+        key = fingerprint(rid, revision, rule, active, links)
+        if ticket:
+            if not db.execute(
+                "DELETE FROM rule_reviews WHERE session=? AND token=? AND fingerprint=?",
+                (session(request), ticket, key),
+            ).rowcount:
+                raise HTTPException(409, CONFLICT)
+        elif review or links:
+            token = secrets.token_urlsafe()
+            db.execute("INSERT INTO rule_reviews VALUES(?,?,?)", (token, session(request), key))
+            return render(
+                request,
+                "rule_review.html",
+                links=links,
+                rule=rule,
+                rid=rid,
+                revision=revision,
+                active=active,
+                ticket=token,
+                previous=unpack(previous)["rule"] if previous else None,
+                names=result["names"],
+            )
+        for link in links:
+            if link["missing"] and link["active"]:
+                db.execute(
+                    f"UPDATE {link['table']} SET active=0,revision=revision+1 WHERE id=?",
+                    (link["id"],),
+                )
         if rid:
             row = db.execute(
                 """UPDATE rules SET version=version+1,revision=revision+1,active=?
@@ -178,7 +221,7 @@ def save(
             "INSERT INTO rule_versions VALUES(?,?,?,?)",
             (rid, version, json.dumps(rule, ensure_ascii=False), now()),
         )
-    return RedirectResponse("/rules", 303)
+        return RedirectResponse(activation_url(db, rid), 303)
 
 
 @router.post("/{rid}/toggle")
@@ -189,4 +232,4 @@ def toggle(request: Request, rid: int, revision: int = Form(...)):
             (rid, revision),
         ).rowcount:
             raise HTTPException(409, CONFLICT)
-    return RedirectResponse("/rules", 303)
+        return RedirectResponse(activation_url(db, rid), 303)
