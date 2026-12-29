@@ -32,16 +32,16 @@ def impacts(db, rid, names):
             if table == "query_tools" and row["filter_field"]:
                 fields.add(row["filter_field"])
             links.append(
-                dict(
-                    table=table,
-                    label=label,
-                    id=row["id"],
-                    name=row["name"],
-                    revision=row["revision"],
-                    active=row["active"],
-                    fields=sorted(fields),
-                    missing=sorted(fields - names),
-                )
+                {
+                    "table": table,
+                    "label": label,
+                    "id": row["id"],
+                    "name": row["name"],
+                    "revision": row["revision"],
+                    "active": row["active"],
+                    "fields": sorted(fields),
+                    "missing": sorted(fields - names),
+                }
             )
     return links
 
@@ -64,3 +64,24 @@ def applied(db, rid):
         (rid, row["revision"]),
     )
     return f"/rules?applied={rid}&revision={row['revision']}"
+
+
+def rule_options(db):
+    return [
+        (r[0], json.loads(r[1]))
+        for r in db.execute("""SELECT r.id,v.definition FROM rules r
+             JOIN rule_versions v ON v.rule_id=r.id AND v.version=r.version ORDER BY r.id""")
+    ]
+
+
+def valid_fields(db, rid, fields):
+    rule = dict(rule_options(db)).get(rid)
+    if not rule:
+        return False
+    from .rule_engine import execute
+
+    return bool(fields) and set(fields) <= set(execute(rule).get("names", []))
+
+
+def split(value):
+    return list(dict.fromkeys(x.strip() for x in value.split(",") if x.strip()))

@@ -89,6 +89,11 @@ CREATE TABLE IF NOT EXISTS extraction_results (
     payload TEXT NOT NULL,
     size INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS query_credentials(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,digest TEXT UNIQUE,created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS tool_permissions(
+ tool INTEGER NOT NULL REFERENCES query_tools,credential INTEGER NOT NULL REFERENCES query_credentials,
+ PRIMARY KEY(tool,credential));
 CREATE TABLE IF NOT EXISTS deleted_deliveries (
     digest TEXT PRIMARY KEY,
     expires INTEGER NOT NULL
