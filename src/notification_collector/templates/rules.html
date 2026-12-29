@@ -19,6 +19,7 @@
 <p>{{ item.rule.when.app or '모든 앱' }} · {{ item.rule.when.sender or '모든 발송지' }} · {{ fields[item.rule.when.field] }} 검사 → {{ fields[item.rule.extract.field] }} 추출</p>
 <div class="row"><a href="/rules/{{ item.id }}/edit">규칙 열기</a>
 <a href="/rules/{{ item.id }}/versions">버전 이력</a>
+{% if item.active %}<a href="/rules/{{ item.id }}/past?revision={{ item.revision }}">기존 알림 적용</a>{% endif %}
 <form action="/rules/{{ item.id }}/toggle" method="post">{{ csrf() }}
 <input type="hidden" name="revision" value="{{ item.revision }}">
 <button class="secondary">{{ '비활성화' if item.active else '활성화' }}</button></form></div>
