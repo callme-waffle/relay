@@ -1,4 +1,4 @@
-"""Decide what a failure means. M3 has no delivery mechanism."""
+"""Decide what a failure means. Only new receipts can forward originals."""
 
 from .rule_engine import execute
 

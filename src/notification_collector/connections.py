@@ -41,6 +41,9 @@ def impacts(db, rid, names):
                     "active": row["active"],
                     "fields": sorted(fields),
                     "missing": sorted(fields - names),
+                    "originals": json.loads(row["originals"])
+                    if table == "delivery_targets"
+                    else [],
                 }
             )
     return links
