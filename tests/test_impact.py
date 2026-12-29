@@ -35,3 +35,15 @@ def test_review_and_activation(admin, path):
     with connect(path) as db:
         assert not db.execute("SELECT active FROM query_tools").fetchone()[0]
         assert not db.execute("SELECT active FROM delivery_targets").fetchone()[0]
+
+
+def test_original_warning_and_changed_link(admin):
+    from test_delivery import target
+
+    admin.post("/rules/save", data=dict(FORM, csrf=admin.csrf, active=True))
+    target(admin, allow=True, originals="body")
+    change = dict(FORM, csrf=admin.csrf, active=True, rid=1, revision=1, on_failure="forward")
+    page = admin.post("/rules/save", data=change)
+    assert "원본 허용 항목 · body" in page.text
+    target(admin, "west")
+    assert admin.post("/rules/save", data=dict(change, ticket=ticket(page))).status_code == 409
