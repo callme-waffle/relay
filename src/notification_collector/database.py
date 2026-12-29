@@ -139,6 +139,8 @@ def initialize(path):
                     raise
                 sleep(0.05)
         db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + CONNECTIONS + RESULTS)
+        db.execute("""INSERT OR IGNORE INTO activations SELECT id,revision,
+            (SELECT coalesce(max(id),0) FROM notifications) FROM rules WHERE active=1""")
         # The admin and ingest services may initialize the same M2 file concurrently.
         columns = {row["name"] for row in db.execute("PRAGMA table_info(jobs)")}
         for name in ("attempts", "available_at"):

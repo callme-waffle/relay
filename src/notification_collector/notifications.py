@@ -98,6 +98,9 @@ def detail(request: Request, nid: int):
         if not row:
             raise HTTPException(404, "원본을 찾을 수 없습니다.")
         job = db.execute("SELECT * FROM jobs WHERE notification_id=?", (nid,)).fetchone()
+        latest = db.execute(
+            "SELECT * FROM current_results WHERE notification_id=? ORDER BY rule_id", (nid,)
+        ).fetchall()
         runs = []
         for run in db.execute(
             """
@@ -124,6 +127,7 @@ def detail(request: Request, nid: int):
             "fields": FIELDS,
             "job": job,
             "runs": runs,
+            "latest": latest,
             "statuses": STATUS,
             "errors": ERRORS,
             "actions": ACTIONS,

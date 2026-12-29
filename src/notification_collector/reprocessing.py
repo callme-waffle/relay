@@ -1,11 +1,14 @@
 import json
 import secrets
+from collections import Counter
 
 from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi.responses import RedirectResponse
 
-from .database import connect
+from .database import connect, now
+from .ingestion import canonical
 from .notifications import DAY, midnight
-from .retention import session
+from .retention import candidates, current, delete_rows, session
 from .rule_policy import ERRORS, STATUS, process
 
 router = APIRouter(prefix="/rules/{rid}/past")
@@ -119,3 +122,125 @@ def compare(request, rid, revision, start, end, ids):
         token=token,
         version=rule["version"],
     )
+
+
+@router.post("/run")
+def start_batch(request: Request, rid: int, token: str = Form(...)):
+    with connect(request.app.state.db, write=True) as db:
+        preview = db.execute(
+            """DELETE FROM past_previews WHERE session=? AND token=? AND rule_id=?
+           RETURNING revision,selection""",
+            (session(request), token, rid),
+        ).fetchone()
+        if not preview:
+            raise HTTPException(409, "미리보기를 다시 확인하세요.")
+        rule = activation(db, rid, preview["revision"])
+        selection = json.loads(preview["selection"])
+        bid = db.execute(
+            "INSERT INTO reprocess_batches VALUES(NULL,?,?,?,?)",
+            (rid, rule["version"], len(selection), now()),
+        ).lastrowid
+        db.execute(
+            """INSERT INTO reprocess_items(batch,notification_id)
+            SELECT ?,id FROM notifications WHERE id IN (SELECT value FROM json_each(?))""",
+            (bid, preview["selection"]),
+        )
+    return RedirectResponse(f"/rules/{rid}/past/{bid}", 303)
+
+
+@router.get("/{bid}")
+def report(request: Request, rid: int, bid: int):
+    with connect(request.app.state.db) as db:
+        batch = db.execute(
+            "SELECT * FROM reprocess_batches WHERE id=? AND rule_id=?", (bid, rid)
+        ).fetchone()
+        if not batch:
+            raise HTTPException(404)
+        items = db.execute(
+            "SELECT * FROM reprocess_items WHERE batch=? ORDER BY notification_id", (bid,)
+        ).fetchall()
+    counts = Counter(i["status"] for i in items)
+    counts["skipped"] += batch["total"] - len(items)
+    return request.app.state.pages.TemplateResponse(
+        request,
+        "batch.html",
+        {
+            "batch": batch,
+            "items": items,
+            "counts": counts,
+            "errors": ERRORS,
+            "statuses": {
+                **STATUS,
+                "pending": "대기",
+                "running": "진행 중",
+                "skipped": "최신 결과 유지",
+            },
+        },
+    )
+
+
+@router.post("/{bid}/retry")
+def retry(request: Request, rid: int, bid: int):
+    with connect(request.app.state.db, write=True) as db:
+        db.execute(
+            """UPDATE reprocess_items SET status='pending',error=NULL,available_at=0
+            WHERE batch=? AND status IN ('error','extraction_failed')
+            AND EXISTS(SELECT 1 FROM reprocess_batches WHERE id=? AND rule_id=?)""",
+            (bid, bid, rid),
+        )
+    return RedirectResponse(f"/rules/{rid}/past/{bid}", 303)
+
+
+def step(path):
+    due = """SELECT batch,notification_id FROM reprocess_items WHERE status IN ('pending','running')
+        AND available_at<=? ORDER BY batch,notification_id LIMIT 1"""
+    with connect(path) as db:
+        if not db.execute(due, (now(),)).fetchone():
+            return False
+    with connect(path, write=True) as db:
+        item = db.execute(due, (now(),)).fetchone()
+        if not item:
+            return False
+        bid, nid = item
+        attempt = db.execute(
+            """UPDATE reprocess_items SET status='running',attempts=attempts+1,
+          available_at=? WHERE batch=? AND notification_id=? RETURNING attempts""",
+            (now() + 60_000_000, bid, nid),
+        ).fetchone()[0]
+        rid, version, definition, payload = db.execute(
+            """SELECT b.rule_id,b.version,v.definition,n.payload
+            FROM reprocess_batches b JOIN rule_versions v ON (b.rule_id,b.version)=(v.rule_id,v.version)
+            JOIN notifications n ON n.id=? WHERE b.id=?""",
+            (nid, bid),
+        ).fetchone()
+    try:
+        result = process(
+            {**json.loads(definition), "id": rid}, json.loads(payload), source="reprocess"
+        )
+    except Exception:  # noqa: BLE001 - isolate each rule without logging its inputs
+        result = {"status": "error", "error": "engine_error"}
+    with connect(path, write=True) as db:
+        if db.execute(
+            """SELECT 1 FROM current_results WHERE notification_id=? AND rule_id=?
+            AND (version>? OR (version=? AND batch>?))""",
+            (nid, rid, version, version, bid),
+        ).fetchone():
+            result = {"status": "skipped"}
+        data = canonical(result["values"]) if result["status"] == "success" else None
+        changed = db.execute(
+            """UPDATE reprocess_items SET status=?,error=?,payload=?,size=?,available_at=0
+            WHERE batch=? AND notification_id=? AND status='running' AND attempts=?""",
+            (
+                result["status"],
+                result.get("error"),
+                data,
+                len((data or "").encode()),
+                bid,
+                nid,
+                attempt,
+            ),
+        )
+        if changed.rowcount and data:
+            instant = now()
+            delete_rows(db, candidates(db, current(db)[0], instant), instant)
+    return True

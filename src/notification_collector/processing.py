@@ -134,9 +134,13 @@ def step(path):
 
 
 async def worker(path, stop):
+    from .reprocessing import step as past_step
+
+    first, second = step, past_step
     while not stop.is_set():
         try:
-            if await asyncio.to_thread(step, path):
+            first, second = second, first
+            if await asyncio.to_thread(first, path) or await asyncio.to_thread(second, path):
                 continue
         except (sqlite3.Error, ValueError, TypeError, KeyError):
             logging.getLogger(__name__).error(

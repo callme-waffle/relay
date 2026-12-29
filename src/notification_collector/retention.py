@@ -38,7 +38,7 @@ def current(db):
 
 SIZES = """SELECT n.id,n.stored_at,n.size+coalesce((
     SELECT sum(e.size) FROM rule_runs r JOIN extraction_results e ON e.run_id=r.id
-    WHERE r.notification_id=n.id),0) size FROM notifications n"""
+    WHERE r.notification_id=n.id),0)+coalesce((SELECT sum(size) FROM reprocess_items WHERE notification_id=n.id),0) size FROM notifications n"""
 
 
 def total_size(db):

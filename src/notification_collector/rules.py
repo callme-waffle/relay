@@ -37,10 +37,11 @@ def unpack(row):
 def index(request: Request, applied: int = 0, revision: int = 0):
     with connect(request.app.state.db) as db:
         items = [unpack(r) for r in db.execute(CURRENT + " ORDER BY r.id DESC")]
+        batches = db.execute("SELECT * FROM reprocess_batches ORDER BY id DESC LIMIT 30").fetchall()
     prompt = next(
         (i for i in items if i["id"] == applied and i["active"] and i["revision"] == revision), None
     )
-    return render(request, "rules.html", items=items, prompt=prompt)
+    return render(request, "rules.html", items=items, prompt=prompt, batches=batches)
 
 
 @router.get("/{rid}/versions")
