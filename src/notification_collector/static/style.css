@@ -69,3 +69,8 @@ h1 {font-size:24px}
 nav {justify-content:space-between;gap:8px}
 .editor .filters label {flex-basis:100%;min-width:0}
 }
+dialog {max-width:min(480px,92vw);border:none;border-radius:14px;color:inherit;padding:28px}
+dialog::backdrop {background:#13273b80}
+fieldset {margin:16px 0;border:1px solid #dde4eb;border-radius:10px;min-width:0}
+legend {font-weight:600}
+section form>label {margin:12px 0}
