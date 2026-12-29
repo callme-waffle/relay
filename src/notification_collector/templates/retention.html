@@ -11,7 +11,7 @@
 <section>
 <h2>변경 후 · {{ proposal.label }}</h2>
 <p>삭제 예상 <strong>{{ count }}건 · {{ "{:,}".format(size) }}바이트</strong></p>
-{% if count %}<p role="alert">적용하면 대상 원본과 처리 작업, 실행 기록, 추출 결과가 즉시 삭제됩니다. 이 작업은 되돌릴 수 없습니다.</p>{% endif %}
+{% if count %}<p role="alert">적용하면 대상 원본과 처리 작업, 재처리 결과, 전송 대기 및 이력, 추출 결과가 즉시 삭제됩니다. 이 작업은 되돌릴 수 없습니다.</p>{% endif %}
 <form class="row" method="post" action="/retention/cancel">{{ csrf() }}
 <input type="hidden" name="token" value="{{ token }}">
 <button class="secondary">취소</button>

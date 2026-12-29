@@ -16,6 +16,10 @@
 <section><h2>연결 영향</h2>
 {% for link in links %}
 <div class="entry">{{ link.label }} · <strong>{{ link.name }}</strong> · {{ link.fields|join(', ') }}
+{% if link.originals %}
+<p{% if link.active and not link.missing and rule.on_failure=='forward' %} role="alert"{% endif %}>원본 허용 항목 · {{ link.originals|join(', ') }}
+{% if link.active and not link.missing and rule.on_failure=='forward' %} · 활성 규칙에서 추출에 실패하면 이 항목이 전송됩니다.{% endif %}</p>
+{% endif %}
 {% if link.missing %}<p role="alert">누락 항목 · {{ link.missing|join(', ') }} — 재설정 전까지 중지됩니다.</p>
 {% else %}<span class="badge">{{ '연결 유지' if link.active else '중지 유지' }}</span>{% endif %}</div>
 {% else %}<p>연결된 도구나 수신처가 없습니다.</p>{% endfor %}
