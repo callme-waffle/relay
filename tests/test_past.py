@@ -123,3 +123,37 @@ def test_frozen_batch_and_stale_write(admin, path):
         db.execute("UPDATE reprocess_items SET available_at=0 WHERE batch=1")
     assert reprocessing.step(path)
     assert current(path) == [(1, 2, "unmatched")] and "건너뜀 1" in admin.get(url).text
+
+
+def test_recovery_and_replay_storage_limit(admin, path, monkeypatch):
+    from notification_collector.database import initialize
+    from notification_collector.retention import total_size
+
+    original(local(path), 1)
+    activate(admin)
+    url = queue(admin, numbers="1")
+    with connect(path, write=True) as db:
+        db.execute("UPDATE reprocess_items SET status='running',available_at=60,attempts=1")
+        before = total_size(db)
+    initialize(path)
+    monkeypatch.setattr(reprocessing, "now", lambda: 59)
+    assert not reprocessing.step(path)
+    monkeypatch.setattr(reprocessing, "now", lambda: 60)
+    assert reprocessing.step(path)
+    with connect(path) as db:
+        assert total_size(db) == before + len('{"number":"42"}')
+    assert "시도 2회" in admin.get(url).text
+    with connect(path, write=True) as db:
+        db.execute("UPDATE retention SET capacity=?", (before + len('{"number":"42"}'),))
+    queue(admin, numbers="1")
+    assert reprocessing.step(path)
+    assert current(path) == []
+
+
+def test_changed_after_preview(admin, path):
+    original(local(path), 1)
+    activate(admin)
+    _, args = compare(admin, numbers="1")
+    activate(admin, rid=1, revision=1)
+    assert admin.post("/rules/1/past/run", data=args).status_code == 409
+    assert not reprocessing.step(path)
