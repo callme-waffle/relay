@@ -25,6 +25,14 @@ services:
     ports:
       - "${INGEST_BIND:-127.0.0.1}:${INGEST_PORT:-8444}:8443"
 
+  query:
+    <<: *server
+    profiles: ["query"]
+    entrypoint: ["python", "-m", "notification_collector.mcp_server"]
+    network_mode: none
+    volumes:
+      - storage:/data
+
 volumes:
   storage:
 secrets:
