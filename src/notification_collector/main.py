@@ -5,7 +5,16 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, devices, ingestion, notifications, query_tools, retention, rules
+from . import (
+    auth,
+    delivery_targets,
+    devices,
+    ingestion,
+    notifications,
+    query_tools,
+    retention,
+    rules,
+)
 from .database import connect, initialize
 
 ROOT = Path(__file__).parent
