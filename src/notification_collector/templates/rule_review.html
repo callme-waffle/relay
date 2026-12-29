@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block body %}
+<h1>변경 검토 · {{ rule.name }}</h1>
+<section>
+<h2>{{ '새 알림에 적용' if active else '비활성 상태로 저장' }}</h2>
+<p>대상 앱 · {{ rule.when.app or '전체' }} / 발송지 · {{ rule.when.sender or '전체' }}</p>
+<p>{{ fields[rule.when.field] }} 검사 · <code>{{ rule.when.pattern }}</code></p>
+{% if previous and previous.extract != rule.extract %}
+<p role="alert">추출 설정이 변경됩니다. 이름이 같은 항목도 값이 달라질 수 있습니다.</p>
+<p>이전 · {{ fields[previous.extract.field] }} <code>{{ previous.extract.pattern }}</code></p>
+{% endif %}
+<p>변경 후 · {{ fields[rule.extract.field] }} <code>{{ rule.extract.pattern }}</code></p>
+<p>추출 항목 · {{ names|join(', ') }} / 필수 · {{ rule.extract.required|join(', ') or '없음' }}</p>
+<p>추출 실패 시 · {{ actions[rule.on_failure] }}</p>
+</section>
+<section><h2>연결 영향</h2>
+{% for link in links %}
+<div class="entry">{{ link.label }} · <strong>{{ link.name }}</strong> · {{ link.fields|join(', ') }}
+{% if link.missing %}<p role="alert">누락 항목 · {{ link.missing|join(', ') }} — 재설정 전까지 중지됩니다.</p>
+{% else %}<span class="badge">{{ '연결 유지' if link.active else '중지 유지' }}</span>{% endif %}</div>
+{% else %}<p>연결된 도구나 수신처가 없습니다.</p>{% endfor %}
+<form action="/rules/save" method="post" class="row">{{ csrf() }}
+{% for k,v in dict(rid=rid,revision=revision,ticket=ticket,name=rule.name,app=rule.when.app,sender=rule.when.sender,field=rule.when.field,pattern=rule.when.pattern,extract_field=rule.extract.field,extract_pattern=rule.extract.pattern,required=rule.extract.required|join(','),on_failure=rule.on_failure,active=active).items() %}
+<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+<a href="/rules">변경 취소</a><button>{{ '적용 확정' if active else '저장 확정' }}</button></form></section>
+{% endblock %}
