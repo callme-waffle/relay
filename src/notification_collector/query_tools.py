@@ -32,12 +32,14 @@ def page(request, edit=0, token=None):
         keys = db.execute(
             "SELECT id,name FROM query_credentials WHERE digest IS NOT NULL"
         ).fetchall()
+        history = db.execute("SELECT * FROM query_history ORDER BY id DESC LIMIT 100").fetchall()
         rules = rule_options(db)
     return request.app.state.pages.TemplateResponse(
         request,
         "tools.html",
         {
             "items": tools,
+            "history": history,
             "rules": rules,
             "keys": keys,
             "token": token,

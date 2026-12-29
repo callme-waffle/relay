@@ -138,6 +138,7 @@ def delivery_digest(device_id, delivery_id):
 
 
 def delete_rows(db, rows, instant):
+    db.execute("DELETE FROM query_history WHERE created_at<=?", (instant - 30 * DAY,))
     db.execute("DELETE FROM deleted_deliveries WHERE expires<=?", (instant,))
     for nid, _ in rows:
         device, delivery = db.execute(
