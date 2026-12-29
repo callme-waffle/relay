@@ -1,0 +1,5 @@
+# Optional. Only the ingestion service reads outbound bearer credentials.
+services:
+  ingest:
+    volumes:
+      - ${DELIVERY_SECRET_DIR:-./private/targets}:/run/collector-targets:ro
