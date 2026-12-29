@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}조회 도구 · 알림 보관함{% endblock %}
+{% block body %}
+<h1>조회 도구</h1>
+{% if token %}<section class="notice"><h2>조회 전용 인증키 · 한 번만 표시됩니다</h2><pre>{{ token }}</pre></section>{% endif %}
+<section><h2>접근 권한</h2>
+<form class="filters" action="/tools/keys" method="post">{{ csrf() }}<label>사용처<input name="name" required></label><button>조회 키 발급</button></form>
+{% for k in keys %}<form class="entry row" method="post" action="/tools/keys/{{ k.id }}/revoke">{{ csrf() }}#{{ k.id }} · {{ k.name }} <button class="danger">키 폐기</button></form>{% endfor %}
+</section>
+<section><h2>등록한 도구</h2>
+{% for t in items %}<a href="/tools?edit={{ t.id }}#editor" class="entry"><strong>{{ t.name }}</strong> · {{ '활성' if t.active else '중지' }} · 규칙 #{{ t.rule_id }} · {{ t.fields }} · 허용 키 {{ t.grants|length }}개</a>{% else %}등록된 조회 도구가 없습니다.{% endfor %}</section>
+<section id="editor"><h2>{{ '도구 수정' if item else '새 조회 도구' }}</h2>
+{% if rules %}<form action="/tools/save" method="post">
+<label>도구 이름<input name="name" value="{{ item.name }}" required pattern="[a-zA-Z0-9_\-]{1,64}" placeholder="영문, 숫자, 밑줄, 붙임표 64자 이내"></label>
+<label>설명<input name="description" value="{{ item.description }}" required></label>
+{% set label='반환' %}{% include 'consumer.html' %}
+<div class="filters"><label>조건 항목 (선택)<input name="filter_field" value="{{ item.filter_field }}"></label>
+<label>일치할 값<input name="filter_value" value="{{ item.filter_value }}"></label></div>
+<div class="filters"><label>최근 저장 기간 (일)<input type="number" min="1" name="days" value="{{ item.days or 30 }}" required></label>
+<label>최대 반환 건수<input type="number" min="1" name="max_rows" value="{{ item.max_rows or 50 }}" required></label></div>
+<fieldset><legend>접근을 허용할 키</legend>
+{% for k in keys %}<label class="check"><input type="checkbox" name="grants" value="{{ k.id }}" {% if k.id in item.grants %}checked{% endif %}>#{{ k.id }} · {{ k.name }}</label>{% endfor %}
+<small>선택하지 않으면 누구도 호출할 수 없습니다.</small></fieldset>
+<label class="check"><input type="checkbox" name="active" value="true" {% if item.active %}checked{% endif %}>도구 활성화</label>
+<div class="row"><a href="/tools">취소</a><button>도구 저장</button></div></form>
+{% else %}<a href="/rules/new">규칙부터 등록하세요.</a>{% endif %}</section>
+{% endblock %}

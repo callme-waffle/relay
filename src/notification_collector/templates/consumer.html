@@ -1,0 +1,7 @@
+{{ csrf() }}
+<input type="hidden" name="edit" value="{{ item.id or 0 }}">
+<input type="hidden" name="revision" value="{{ item.revision or 0 }}">
+<label>연결 규칙<select name="rid" required>{% for id,rule in rules %}
+<option value="{{ id }}" {% if item.rule_id==id %}selected{% endif %}>#{{ id }} · {{ rule.name }} · {{ rule.extract.pattern }}</option>
+{% endfor %}</select></label>
+<label>{{ label }} 항목<input name="fields" required placeholder="추출 이름을 쉼표로 구분" value="{{ item.fields }}"></label>

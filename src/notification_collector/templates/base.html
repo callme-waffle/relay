@@ -11,7 +11,7 @@
 <header><div class="bar">
 <a class="brand" href="/"><svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="24" height="22" rx="6"/><path d="M2 15h7l2 4h6l2-4h7M9 9h10"/></svg> 알림 보관함</a>
 {% if request.state.csrf %}
-<nav>{% for path,label in [('/notifications','원본'),('/rules','규칙'),('/devices','기기'),('/retention','보관 정책')] %}
+<nav>{% for path,label in [('/notifications','원본'),('/rules','규칙'),('/tools','조회 도구'),('/devices','기기'),('/retention','보관 정책')] %}
 <a href="{{ path }}" {% if request.url.path.startswith(path) %}aria-current="page"{% endif %}>{{ label }}</a>
 {% endfor %}</nav>
 <form action="/logout" method="post">{{ csrf() }}<button class="plain">로그아웃</button></form>
