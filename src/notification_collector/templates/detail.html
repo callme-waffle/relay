@@ -36,4 +36,8 @@
 </div>
 {% else %}<p class="muted">수신 당시 활성 규칙이 없었습니다. <a href="/rules">규칙 관리 →</a></p>{% endfor %}
 </section>
+{% if latest %}<section><h2>현재 조회 기준</h2>
+{% for r in latest %}<p>규칙 #{{ r.rule_id }} · 버전 {{ r.version }} · {{ statuses[r.status] }}
+{% if r.batch %}<a href="/rules/{{ r.rule_id }}/past/{{ r.batch }}">재처리 #{{ r.batch }}</a>{% else %}신규 수신{% endif %}</p>
+{% if r.payload %}<pre>{{ r.payload }}</pre>{% endif %}{% endfor %}</section>{% endif %}
 {% endblock %}

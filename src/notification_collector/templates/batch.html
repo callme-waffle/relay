@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block body %}
+<div class="row"><h1>재처리 #{{ batch.id }} · 버전 {{ batch.version }}</h1><a href="/rules">규칙 목록</a></div>
+<section>
+<h2>전체 {{ batch.total }}건 · 외부 전송 0건</h2>
+{% set failed=counts.error+counts.extraction_failed %}
+<p>성공 {{ counts.success }} · 불일치 {{ counts.unmatched }} · 실패 {{ failed }} · 건너뜀 {{ counts.skipped }} · 대기 및 진행 {{ counts.pending+counts.running }}</p>
+<p class="muted">불일치는 조회에서 제외합니다. 최신 결과가 있거나 원본이 삭제된 경우 건너뜁니다. 삭제된 항목은 목록에서 제외합니다.</p>
+<div class="row"><a href="/rules/{{ batch.rule_id }}/past/{{ batch.id }}">상태 새로고침</a>
+{% if failed %}<form action="/rules/{{ batch.rule_id }}/past/{{ batch.id }}/retry" method="post">{{ csrf() }}<button>실패 항목만 다시 시도</button></form>{% endif %}</div>
+{% for i in items %}<a class="entry" href="/notifications/{{ i.notification_id }}">원본 #{{ i.notification_id }} · {{ statuses[i.status] }} · 시도 {{ i.attempts }}회 {{ errors.get(i.error,'') }}</a>{% endfor %}
+</section>
+{% endblock %}
