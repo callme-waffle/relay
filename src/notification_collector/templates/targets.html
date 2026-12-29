@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}전송 연결 · 알림 보관함{% endblock %}
 {% block body %}
-<h1>전송 연결</h1>
+<div class="row"><h1>전송 연결</h1><a href="/deliveries">전송 이력 및 재시도</a></div>
 <section><h2>등록한 수신처</h2>
 {% for t in items %}<a href="/targets?edit={{ t.id }}#editor" class="entry"><strong>{{ t.name }}</strong> · {{ '활성' if t.active else '중지' }} · 규칙 #{{ t.rule_id }} · {{ t.fields }} · 원본 {{ t.originals or '차단' }}</a>{% else %}등록된 수신처가 없습니다.{% endfor %}</section>
 {% if preview %}<section class="notice"><h2>가상 요청 · 저장 및 발송 없음</h2>

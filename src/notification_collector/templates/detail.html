@@ -31,7 +31,7 @@
 <small>추출 결과 {{ run.size }}바이트</small>
 {% elif run.status=='unmatched' %}<p>조건에 맞지 않아 추출과 실패 동작을 건너뛰었습니다.</p>
 {% elif run.status %}<p>{{ errors.get(run.error,'실패 원인을 기록하지 않았습니다.') }}</p>
-{% if run.action %}<small>실패 동작 · {{ actions[run.action] }}{% if run.action=='forward' %} · 허용된 연결이 없어 전송하지 않았습니다.{% endif %}</small>{% endif %}
+{% if run.action %}<small>실패 동작 · {{ actions[run.action] }}{% if run.action=='forward' %} · <a href="/deliveries">전송 이력 확인</a>{% endif %}</small>{% endif %}
 {% endif %}
 </div>
 {% else %}<p class="muted">수신 당시 활성 규칙이 없었습니다. <a href="/rules">규칙 관리 →</a></p>{% endfor %}
