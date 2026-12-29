@@ -80,3 +80,42 @@ def test_access_and_limits(admin, authenticated_environment):
     admin.post("/tools/keys/1/revoke", data={"csrf": admin.csrf})
     assert "error" in dispatch(path, key, message("tools/list"))
     assert "error" in dispatch(path, key, message("tools/call", name="summary"))
+
+
+def test_local_scope_and_expiry(admin, path, monkeypatch):
+    import re
+
+    from conftest import apply
+    from test_past import activate, queue
+
+    from notification_collector import reprocessing, retention
+
+    device = local(path)
+    original(device, 1, "번호 0042 private")
+    key = setup_tools(admin)
+    other = re.search(
+        "<pre>([^<]+)", admin.post("/tools/keys", data={"name": "second", "csrf": admin.csrf}).text
+    )[1]
+    assert dispatch(path, other, message("tools/list"))["result"]["tools"] == []
+    assert "error" in dispatch(path, other, message("tools/call", name="lookup"))
+    queue(admin, numbers="1")
+    assert reprocessing.step(path)
+    activate(admin, name="다른 규칙", extract_pattern="(?P<number>private)")
+    original(device, 2, "번호 7777 private")
+    assert step(path)
+    assert call(path, key, "lookup", limit=1) == [{"number": "7777"}]
+    assert call(path, key, "lookup") == [{"number": "7777"}, {"number": "0042"}]
+    assert call(path, key, "summary") == [{"kind": "번호"}] * 2
+    with connect(path, write=True) as db:
+        db.execute("UPDATE notifications SET stored_at=0 WHERE id=1")
+    assert call(path, key, "lookup") == [{"number": "7777"}]
+    apply(admin, capacity=1)
+    assert not call(path, key, "lookup")
+    with connect(path) as db:
+        assert db.execute("SELECT count(*) FROM reprocess_items").fetchone()[0] == 0
+        assert db.execute("SELECT count(*) FROM query_history").fetchone()[0] > 0
+    future = retention.now() + retention.DAY * 31
+    monkeypatch.setattr(retention, "now", lambda: future)
+    retention.cleanup(path)
+    with connect(path) as db:
+        assert db.execute("SELECT count(*) FROM query_history").fetchone()[0] == 0
