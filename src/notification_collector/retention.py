@@ -138,6 +138,14 @@ def delivery_digest(device_id, delivery_id):
 
 
 def delete_rows(db, rows, instant):
+    db.execute(
+        "DELETE FROM delivery_jobs WHERE updated<=? AND status NOT IN ('sending','waiting','pending')",
+        (instant - 30 * DAY,),
+    )
+    db.execute(
+        "DELETE FROM delivery_attempts WHERE created_at<=? AND status!='sending'",
+        (instant - 30 * DAY,),
+    )
     db.execute("DELETE FROM query_history WHERE created_at<=?", (instant - 30 * DAY,))
     db.execute("DELETE FROM deleted_deliveries WHERE expires<=?", (instant,))
     for nid, _ in rows:
@@ -180,9 +188,12 @@ async def lifespan(app):
     stop = asyncio.Event()
     tasks = []
     if app.state.role == "ingest":
+        from .delivery import sender
         from .processing import worker
 
-        tasks = [asyncio.create_task(f(app.state.db, stop)) for f in (periodic, worker)]
+        tasks = [
+            asyncio.create_task(f(app.state.db, stop)) for f in (periodic, worker, sender, sender)
+        ]
     try:
         yield
     finally:

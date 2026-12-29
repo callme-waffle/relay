@@ -7,6 +7,7 @@ from fastapi.templating import Jinja2Templates
 
 from . import (
     auth,
+    delivery,
     delivery_targets,
     devices,
     ingestion,
@@ -41,6 +42,7 @@ def create_app(path, role, *, networks="127.0.0.1/32,::1/128", password_file=Non
     app.include_router(rules.router)
     app.include_router(query_tools.router)
     app.include_router(reprocessing.router)
+    app.include_router(delivery.router)
     app.include_router(delivery_targets.router)
     app.mount("/static", StaticFiles(directory=ROOT / "static"))
 

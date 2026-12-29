@@ -49,6 +49,9 @@ def save_run(db, nid, rid, version, result):
         VALUES(?,?,?,'new',?,?,?,?)""",
         (nid, rid, version, result["status"], result.get("action"), result.get("error"), now()),
     ).lastrowid
+    from .delivery import prepare
+
+    prepare(db, nid, rid, run_id, result)
     if result["status"] == "success":
         data = canonical(result["values"])
         db.execute(

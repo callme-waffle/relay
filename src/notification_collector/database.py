@@ -6,6 +6,21 @@ from time import monotonic, sleep, time_ns
 from .connections import SCHEMA as CONNECTIONS
 from .results import SCHEMA as RESULTS
 
+DELIVERIES = """
+CREATE TABLE IF NOT EXISTS delivery_jobs(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ notification_id INTEGER NOT NULL REFERENCES notifications ON DELETE CASCADE,
+ target INTEGER NOT NULL REFERENCES delivery_targets, revision INTEGER NOT NULL,
+ rule_id INTEGER NOT NULL, run_id INTEGER REFERENCES rule_runs ON DELETE CASCADE,
+ status TEXT NOT NULL DEFAULT 'waiting', attempts INTEGER NOT NULL DEFAULT 0,
+ updated INTEGER NOT NULL, UNIQUE(notification_id,target));
+CREATE INDEX IF NOT EXISTS send_status ON delivery_jobs(status,updated);
+CREATE TABLE IF NOT EXISTS delivery_attempts(
+ job INTEGER NOT NULL REFERENCES delivery_jobs ON DELETE CASCADE,
+ attempt INTEGER NOT NULL,created_at INTEGER NOT NULL,status TEXT NOT NULL,code INTEGER,
+ PRIMARY KEY(job,attempt));
+"""
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (
     name TEXT PRIMARY KEY,
@@ -141,7 +156,7 @@ def initialize(path):
                 ):
                     raise
                 sleep(0.05)
-        db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + CONNECTIONS + RESULTS)
+        db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + CONNECTIONS + RESULTS + DELIVERIES)
         db.execute("""INSERT OR IGNORE INTO activations SELECT id,revision,
             (SELECT coalesce(max(id),0) FROM notifications) FROM rules WHERE active=1""")
         # The admin and ingest services may initialize the same M2 file concurrently.

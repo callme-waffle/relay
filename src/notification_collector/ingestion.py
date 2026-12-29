@@ -89,6 +89,9 @@ def store(path, token_digest, delivery_id, payload, size):
                 "INSERT INTO jobs(notification_id,rule_versions,status) VALUES(?,?,?)",
                 (nid, canonical(versions), "pending" if versions else "completed"),
             )
+            from .delivery import capture
+
+            capture(db, nid, instant)
             status, code = "accepted", 201
         db.execute(
             "UPDATE devices SET last_received=?,last_status=? WHERE id=?", (instant, status, device)
