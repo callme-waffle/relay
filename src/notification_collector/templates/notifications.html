@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}원본 검색 · 알림 보관함{% endblock %}
 {% block body %}
-<h1>알림 원본</h1>
+<div class="row heading"><h1>알림 원본</h1><a class="ctrl" href="/">{{ icon('back') }}대시보드</a></div>
 <section>
 <form class="filters" action="/notifications">
 <label>앱 이름<input name="app" value="{{ args.app }}" placeholder="전체 앱"></label>
@@ -17,10 +17,10 @@
 <div class="row"><h2>검색 결과 {{ total }}건</h2><small>최근 저장순</small></div>
 {% for id,stored,item in items %}
 <a class="entry" href="/notifications/{{ id }}">
-<div class="row"><strong>{{ item.app or '앱 이름 없음' }} · #{{ id }}</strong><time>{{ stored|timestamp }}</time></div>
+<div class="row"><strong class="flex"><span class="tile">{{ icon('apps') }}</span>{{ item.app or '앱 이름 없음' }} · #{{ id }}</strong><time>{{ stored|timestamp }}</time></div>
 {% if item.title %}<b>{{ item.title|truncate(100) }}</b>{% endif %}
 <p>{{ (item.body or item.subtitle or item.sender or '')|truncate(150) }}</p></a>
-{% else %}<p class="muted">표시할 알림이 없습니다.</p>{% endfor %}
+{% else %}<p class="empty">표시할 알림이 없습니다. <a href="/devices">기기 수신 확인</a></p>{% endfor %}
 <div class="row">
 {% if page > 1 %}<a href="?{{ query }}&amp;page={{ page-1 }}">← 이전</a>{% endif %}
 {% if more %}<a href="?{{ query }}&amp;page={{ page+1 }}">다음 →</a>{% endif %}

@@ -1,9 +1,9 @@
 {% extends 'base.html' %}
 {% block title %}원본 #{{ row.id }} · 알림 보관함{% endblock %}
 {% block body %}
-<div class="row"><h1>알림 원본 #{{ row.id }}</h1><a href="/notifications">원본 목록</a></div>
-<section>
-<h2>저장 정보</h2>
+<div class="row"><h1>알림 원본 #{{ row.id }}</h1><a class="ctrl" href="/notifications">원본 목록</a></div>
+<div class="split"><div><section>
+<h2 class="flex">{{ icon('apps') }}저장 정보</h2>
 <dl><dt>서버 저장 시각</dt><dd>{{ row.stored_at|timestamp }}</dd>
 <dt>기기</dt><dd>{{ row.name }} · #{{ row.device_id }}</dd>
 <dt>원본 용량</dt><dd>{{ row.size }}바이트</dd></dl>
@@ -16,7 +16,7 @@
 {% endfor %}</dl>
 <details><summary>전송 원본 보기</summary><pre>{{ row.payload }}</pre></details>
 </section>
-<section>
+</div><div><section>
 <div class="row"><h2>수신 당시 규칙 · {{ runs|length }}개</h2>
 {% if job.status in ('pending','running') %}<a href="/notifications/{{ row.id }}">처리 상태 새로고침 ↻</a>{% endif %}</div>
 {% if runs %}<p class="muted">신규 수신 · {{ {'pending':'처리 대기','running':'처리 중','completed':'처리 완료','failed':'일부 실행 오류'}[job.status] }}</p>{% endif %}
@@ -36,8 +36,8 @@
 </div>
 {% else %}<p class="muted">수신 당시 활성 규칙이 없었습니다. <a href="/rules">규칙 관리 →</a></p>{% endfor %}
 </section>
-{% if latest %}<section><h2>현재 조회 기준</h2>
+{% if latest %}<section><h2 class="flex">{{ icon('tool') }}현재 조회 기준</h2>
 {% for r in latest %}<p>규칙 #{{ r.rule_id }} · 버전 {{ r.version }} · {{ statuses[r.status] }}
 {% if r.batch %}<a href="/rules/{{ r.rule_id }}/past/{{ r.batch }}">재처리 #{{ r.batch }}</a>{% else %}신규 수신{% endif %}</p>
-{% if r.payload %}<pre>{{ r.payload }}</pre>{% endif %}{% endfor %}</section>{% endif %}
+{% if r.payload %}<pre>{{ r.payload }}</pre>{% endif %}{% endfor %}</section>{% endif %}</div></div>
 {% endblock %}
