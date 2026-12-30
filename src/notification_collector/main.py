@@ -1,6 +1,8 @@
 from pathlib import Path
 
-from fastapi import FastAPI, Form, Request
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -46,6 +48,21 @@ def create_app(path, role, *, networks="127.0.0.1/32,::1/128", password_file=Non
     app.include_router(delivery.router)
     app.include_router(delivery_targets.router)
     app.mount("/static", StaticFiles(directory=ROOT / "static"))
+
+    @app.exception_handler(HTTPException)
+    @app.exception_handler(RequestValidationError)
+    async def console_error(request: Request, exc: HTTPException | RequestValidationError):
+        invalid = isinstance(exc, RequestValidationError)
+        if "text/html" not in request.headers.get("accept", ""):
+            handler = request_validation_exception_handler if invalid else http_exception_handler
+            return await handler(request, exc)
+        status = 422 if invalid else exc.status_code
+        detail = "입력 항목과 형식을 확인해 주세요." if invalid else exc.detail
+        if detail in ("Not Found", "Bad Request"):
+            detail = (
+                "요청한 항목을 찾을 수 없습니다." if status == 404 else "입력값을 확인해 주세요."
+            )
+        return pages.TemplateResponse(request, "error.html", {"error": detail}, status_code=status)
 
     @app.get("/login")
     def sign_in(request: Request):

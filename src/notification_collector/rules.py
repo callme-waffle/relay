@@ -29,6 +29,18 @@ def render(request, template, status=200, **data):
     )
 
 
+def connections_by_rule(db):
+    links = {}
+    for row in db.execute("""
+        SELECT rule_id,id,name,active,'/tools' AS path FROM query_tools
+        UNION ALL
+        SELECT rule_id,id,name,active,'/targets' FROM delivery_targets
+        ORDER BY rule_id,path,id
+    """):
+        links.setdefault(row["rule_id"], []).append(row)
+    return links
+
+
 def unpack(row):
     return {**dict(row), "rule": json.loads(row["definition"])}
 
@@ -37,11 +49,14 @@ def unpack(row):
 def index(request: Request, applied: int = 0, revision: int = 0):
     with connect(request.app.state.db) as db:
         items = [unpack(r) for r in db.execute(CURRENT + " ORDER BY r.id DESC")]
+        connections = connections_by_rule(db)
         batches = db.execute("SELECT * FROM reprocess_batches ORDER BY id DESC LIMIT 30").fetchall()
     prompt = next(
         (i for i in items if i["id"] == applied and i["active"] and i["revision"] == revision), None
     )
-    return render(request, "rules.html", items=items, prompt=prompt, batches=batches)
+    return render(
+        request, "rules.html", items=items, prompt=prompt, batches=batches, connections=connections
+    )
 
 
 @router.get("/{rid}/versions")
@@ -60,6 +75,7 @@ def versions(request: Request, rid: int):
 
 def editor(request, rule, rid=0, revision=0, active=False, **data):
     with connect(request.app.state.db) as db:
+        connections = connections_by_rule(db).get(rid, []) if rid else []
         recent = db.execute("""SELECT id,stored_at,substr(json_extract(payload,'$.app'),1,24) app,
         substr(coalesce(nullif(json_extract(payload,'$.title'),''),json_extract(payload,'$.body')),1,40) title
         FROM notifications ORDER BY stored_at DESC,id DESC LIMIT 30""").fetchall()
@@ -67,6 +83,7 @@ def editor(request, rule, rid=0, revision=0, active=False, **data):
         request,
         "rule_form.html",
         recent=recent,
+        connections=connections,
         statuses=STATUS,
         errors=ERRORS,
         rule=rule,
