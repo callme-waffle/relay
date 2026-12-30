@@ -23,15 +23,15 @@ async function verify(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:1100},colorScheme:"light",reducedMotion:"reduce"});
   page.setDefaultTimeout(5000);
   const errors = [];
-  page.on("requestfailed",r=>console.log(r.url(),r.failure()));
-  page.on("response",r=>{if (r.status()>=300) console.log(r.status(),r.url())});
+  page.on("requestfailed",r=>errors.push(r.url()));
+
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", msg => { if(msg.text().includes("Content Security Policy")) errors.push(msg.text()); });
   await page.route("**/*", async route => {
     const r = route.request(), url = new URL(r.url());
     if (url.origin !== origin) return route.abort();
     const response = await ask({method:r.method(), url:url.pathname+url.search,
-      content:r.postData(),headers:{"content-type":r.headers()["content-type"] || ""}});
+      content:r.postData(),headers:{accept:r.headers()["accept"] || (r.isNavigationRequest()?"text/html":"*/*"),"content-type":r.headers()["content-type"] || ""}});
     if (response.status === 303) {
       const path = response.headers.location;
       assert(path.startsWith("/") && !path.startsWith("//"));
@@ -89,6 +89,11 @@ async function verify(browser) {
     const [ref,actual]=await Promise.all([measure(reference),measure(page)]);
     const diff=actual.map((v,i)=>v.filter((val,j)=>j && val!==ref[i][j]).length?[ref[i],v]:null).filter(Boolean);
     console.log(width, "differences",JSON.stringify(diff.map(([a,b])=>[a[0],...b.slice(1).map((x,i)=>x===a[i+1]?0:typeof x==="number"?x-a[i+1]:x)])));
+    assert.deepEqual(diff,[], "dashboard geometry and colors at "+width);
+    await page.waitForFunction(()=>{
+      const tip=document.querySelector(".tip").getBoundingClientRect();
+      return tip.top >= document.querySelector(".rate").getBoundingClientRect().bottom;
+    });
     if ([390,1440].includes(width)) await shot("dashboard-"+width);
   }
   await reference.close();
@@ -116,6 +121,49 @@ async function verify(browser) {
   }
   await page.keyboard.press("Escape");
   await page.locator("dialog").waitFor({state:"hidden"});
+  await fit("forms",390);
+  await go("/devices");
+  await page.fill("[name=name]","시험용 기기");
+  await page.click("form.filters button");
+  await page.getByText("기기 인증키",{exact:true}).waitFor();
+  await fit("issued",375);
+  await go("/devices");
+  await page.locator(".entry summary").first().click();
+  await page.locator(".entry .danger").first().click();
+  await page.getByText(/폐기됨/).waitFor();
+  await go("/rules/1/edit");
+  await page.selectOption("[name=recent_id]","600");
+  await page.click("button[formaction]");
+  await page.getByText("12345",{exact:true}).waitFor();
+  await page.click("button[name=review]");
+  await page.getByText("연결 영향",{exact:true}).waitFor();
+  for (const width of widths) await fit("review",width);
+  await page.getByText("변경 취소").click();
+  await page.locator(".rule-grid").first().waitFor();
+  await go("/rules/1/past?revision=1");
+  await page.locator("[name=selected]").first().check();
+  await page.getByText("결과 비교").click();
+  await page.getByText("선택한 원본 재처리").waitFor();
+  for (const width of widths) await fit("compare",width);
+  await page.click("form[action$='/past/run'] button");
+  await page.getByText("상태 새로고침").waitFor();
+  await fit("batch",375);
+  await go("/tools?edit=1");
+  await page.fill("[name=fields]","missing");
+  await page.click("#editor button");
+  await page.locator("[role=alert]").waitFor();
+  await fit("validation",375);
+  await go("/targets?edit=1");
+  await page.click("button[name=preview]");
+  await page.getByText("가상 요청 · 저장 및 발송 없음").waitFor();
+  await fit("target-preview",375);
+  await go("/retention");
+  await page.fill("[name=capacity]","1");
+  await page.click(".filters button");
+  await page.getByText(/되돌릴 수 없습니다/).waitFor();
+  await fit("retention-confirm",375);
+  await page.getByText("취소",{exact:true}).click();
+  await page.getByText("보관 한도 변경",{exact:true}).waitFor();
   await page.click(".settings");
   await page.click("form[action='/logout'] button");
   await page.waitForURL(origin+"/login");
