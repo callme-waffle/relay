@@ -79,6 +79,8 @@ Use the sample notification from the English quick start. Open **처리 흐름 �
 
 Select your saved notification and click **시험 실행**. The preview should show `order_id = 4821`. Previews do not save results or send requests. To enable the rule, check **저장 후 이 규칙을 활성화합니다**, then choose **변경 검토 → 적용 확정**.
 
+Choose **아니요, 새 알림만** (new notifications only). Send the [sample notification](../../README.md#4-send-a-sample-notification) again. Open **기기 관리 → 수신 로그** and follow the newest entry to its details. Refresh until processing finishes and check for `order_id = 4821`. The preview of the first entry did not create a query result.
+
 Every active rule runs independently against new notifications. Changes create new versions. Before saving, check for tools or destinations that would lose required fields. Relay pauses affected connections if a referenced field disappears.
 
 ### Reprocess saved notifications
