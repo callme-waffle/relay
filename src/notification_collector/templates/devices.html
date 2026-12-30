@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
 {% block title %}기기 관리 · 알림 보관함{% endblock %}
 {% block body %}
-<h1>기기 관리</h1>
+<div class="row heading"><h1>기기 관리</h1><a class="ctrl" href="/">{{ icon('back') }}대시보드</a></div>
+<div class="split"><div>
 <section>
-<h2>기기 연결</h2>
+<h2 class="flex"><span class="tile">{{ icon('phone') }}</span>기기 연결</h2>
 <form class="filters" action="/devices" method="post">{{ csrf() }}
 <label>기기 이름<input name="name" placeholder="예: 내 iPhone" required></label>
 <button>인증 정보 발급</button>
@@ -14,8 +15,8 @@
 {% for item in items %}
 <div class="entry">
 <div class="row"><strong>{{ item.name }} · #{{ item.id }}</strong>
-{% if item.revoked_at %}<small>폐기됨 · {{ item.revoked_at|timestamp }}</small>{% else %}<span class="badge">사용 중</span>{% endif %}</div>
-<p>최근 전송 결과 &nbsp; {{ {'accepted':'신규 저장', 'duplicate':'중복 확인', 'conflict':'전송 번호 충돌', 'deleted':'삭제한 전송 차단', 'invalid':'입력 형식 오류'}.get(item.last_status,'수신 대기 중') }}</p>
+{% if item.revoked_at %}<small class="badge off">폐기됨 · {{ item.revoked_at|timestamp }}</small>{% else %}<span class="badge">사용 중</span>{% endif %}</div>
+<p class="box">최근 전송 결과 &nbsp; {{ {'accepted':'신규 저장', 'duplicate':'중복 확인', 'conflict':'전송 번호 충돌', 'deleted':'삭제한 전송 차단', 'invalid':'입력 형식 오류'}.get(item.last_status,'수신 대기 중') }}</p>
 <div class="row"><small>마지막 정상 수신 &nbsp; {{ item.last_received|timestamp }}</small>
 {% if not item.revoked_at %}<details><summary>인증 폐기</summary>
 <form method="post" action="/devices/{{ item.id }}/revoke">{{ csrf() }}
@@ -25,5 +26,5 @@
 {% else %}<p class="muted">기기를 등록한 뒤 단축어에서 시험 알림을 보내 주세요.</p>{% endfor %}
 <small>시각은 협정 세계시(UTC)입니다. 거부된 요청은 마지막 정상 수신을 변경하지 않습니다.</small>
 </section>
-<section><details><summary>단축어 연결 및 시험 방법</summary>{% include 'shortcut.html' %}</details></section>
+</div><section><h2 class="flex">{{ icon('flow') }}단축어 설정</h2><details><summary>단축어 연결 및 시험 방법</summary>{% include 'shortcut.html' %}</details></section></div>
 {% endblock %}
