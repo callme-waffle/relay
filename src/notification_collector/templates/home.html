@@ -1,15 +1,75 @@
 {% extends 'base.html' %}
+{% block title %}대시보드{% endblock %}
 {% block body %}
-<h1>알림 보관함</h1>
-<section>
-<h2>기기 연결</h2><p>기기별 인증키를 발급하고 단축어에서 보낸 시험 알림의 수신 결과를 확인하세요.</p>
-<a class="button" href="/devices">기기 관리 →</a>
+{% if dashboard is defined %}
+{% set d = dashboard %}
+{% set chart = d.chart %}
+<div class="heading between"><h1>대시보드</h1>
+<div class="flex"><span class="flex sub toggleLabel"><i class="dot"></i>{{ (d.instant|timestamp)[11:19] }} 기준</span>
+<a class="ctrl" href="/?period={{ chart.period }}">새로고침</a></div></div>
+<section class="stats" aria-label="운영 현황">
+{% for glyph,label,count,detail,href in [
+  ('apps','알림 출처 앱',d.apps,'{:,}건 저장'.format(d.stored),'/notifications'),
+  ('flow','등록된 처리 흐름',d.rules,d.active|string+'개 작동 중','/rules'),
+  ('tool','전체 MCP 도구',d.tools,'조회 전용','/tools'),
+  ('plug','허용한 MCP 사용처',d.allowed,'전체 키 '+d.platforms|length|string+'개','/tools#access')] %}
+<a class="stat" href="{{ href }}">
+<span class="flex label"><span class="mark">{{ icon(glyph) }}</span>{{ label }}{{ icon('diag','go') }}</span>
+<span class="metric"><span class="value">{{ '{:,}'.format(count) }}</span><small>{{ detail }}</small></span>
+</a>
+{% endfor %}
 </section>
-<section><h2>원본 검색</h2>
-<form class="filters" action="/notifications">
-<label>키워드<input name="q" placeholder="앱, 제목, 부제목, 본문, 발송지"></label>
-<button>검색</button><a href="/notifications">전체 보기</a>
-</form></section>
-<section><h2>규칙</h2><a href="/rules">알림 조건과 추출 항목 관리 →</a></section>
-<section><h2>보관 정책</h2><a href="/retention">보관 한도와 삭제 예상량 확인 →</a></section>
+<div class="dash">
+<section class="panel chart">
+<div class="between"><h2 title="응답이 확정된 전송 시도 기준 · 재시도 포함">요청 실패율</h2>
+<div class="segment" role="group" aria-label="표시 범위">
+{% for key, label in [('1h','1시간'),('24h','24시간'),('7d','7일')] %}
+<a href="/?period={{ key }}"{% if chart.period==key %} aria-current="true"{% endif %}>{{ label }}</a>
+{% endfor %}</div></div>
+{% if chart.total %}
+<div class="rate"><strong>{{ '%.2f'|format(100*chart.failed/chart.total) }}%</strong>
+<small>확정 {{ '{:,}'.format(chart.total) }}건 중 {{ '{:,}'.format(chart.failed) }}건 실패</small></div>
+<div class="plot" data-series="{{ chart.buckets|tojson }}" data-labels='{{ chart.labels|tojson }}'>
+<svg width="100%" height="100%" font-size="11.5" fill="var(--sub)" aria-hidden="true"></svg>
+<div class="tip"></div>
+<input type="range" aria-label="시점별 전송 요청 실패율" min="0" max="{{ chart.buckets|length - 1 }}">
+</div>
+<script src="/static/chart.js" defer></script>
+{% else %}
+<div class="rate"><strong>—</strong><small>확정된 전송 0건</small></div>
+<div class="plot"><div class="empty">이 기간에 성공 또는 실패가 확정된 요청이 없습니다.<br><a href="/targets">전송 연결 관리</a></div></div>
+{% endif %}
+</section>
+<section class="panel platforms">
+<div class="between"><h2>MCP 플랫폼</h2><a href="/tools#access" class="link">관리{{ icon('go') }}</a></div>
+<div class="plist">
+{% for p in d.platforms[:4] %}
+<a class="between prow" href="/tools#key-{{ p.id }}">
+<span class="flex"><span class="tile">{{ icon('plug') }}</span><span><span class="name">{{ p.name }}</span>
+<span class="meta">{{ '도구 %d개 사용 가능'|format(p.allowed) if p.allowed else '사용 안 함' }}</span></span></span>
+{{ icon('go','dim') }}</a>
+{% else %}<div class="empty">등록된 조회 키가 없습니다.<br><a href="/tools#access">사용처 등록</a></div>{% endfor %}
+</div>
+</section>
+</div>
+<section class="panel rowlist">
+<div class="sectionhead between"><h2>최근 실행 기록</h2><a class="link" href="/deliveries">전체 보기{{ icon('go') }}</a></div>
+<div class="record caption"><span>수집 앱</span><span>처리 흐름</span><span>전달 대상</span><span>실행 결과</span><span>실행 시각</span><span></span></div>
+{% for row in d.recent %}
+<a class="record" href="/deliveries#job-{{ row.id }}">
+<span class="flex source"><span class="tile">{{ icon('apps') }}</span>{{ row.app or '앱 이름 없음' }}</span>
+<span class="process">{{ row.flow or '—' }}</span><span class="dest">{{ row.destination }}</span>
+<span class="result {{ 'fail' if row.status in ('failed','uncertain') else 'off' if row.status!='success' }}">
+{% if row.status in ('success','failed','uncertain') %}{{ icon('ok' if row.status=='success' else 'error') }}{% endif %}
+{{ {'uncertain':'불확실','skipped':'건너뜀','waiting':'처리 대기'}.get(row.status,labels[row.status]) }}</span>
+<time class="time" title="{{ row.updated|timestamp }}">{{ (row.updated|timestamp)[11:19] }}</time>{{ icon('go','dim') }}
+</a>
+{% else %}<div class="empty">아직 실행된 전송이 없습니다. <a href="/targets">수신처 관리</a></div>{% endfor %}
+</section>
+{% else %}
+<h1>대시보드</h1>
+<section><h2>관리 메뉴</h2><p>서버를 새 버전으로 시작하면 현황 집계가 표시됩니다.</p>
+<div class="row"><a href="/devices">기기 관리</a><a href="/notifications">원본 검색</a>
+<a href="/rules">처리 흐름</a><a href="/targets">전송 연결</a><a href="/retention">보관 정책</a></div></section>
+{% endif %}
 {% endblock %}
