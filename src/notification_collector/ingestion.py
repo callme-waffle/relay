@@ -60,6 +60,17 @@ def authenticate(db, token_digest):
     return device[0]
 
 
+def record_receipt(db, device, instant, status, code, nid=None):
+    db.execute(
+        "INSERT INTO receipt_log(device_id,received_at,code,notification_id) VALUES(?,?,?,?)",
+        (device, instant, code, nid),
+    )
+    db.execute(
+        "UPDATE devices SET last_status=?,last_received=coalesce(?,last_received) WHERE id=?",
+        (status, instant if code in (200, 201) else None, device),
+    )
+
+
 def store(path, token_digest, delivery_id, payload, size):
     with connect(path, write=True) as db:
         device = authenticate(db, token_digest)
@@ -69,14 +80,14 @@ def store(path, token_digest, delivery_id, payload, size):
             "SELECT 1 FROM deleted_deliveries WHERE digest=? AND expires>?",
             (delivery_digest(*key), instant),
         ).fetchone():
-            db.execute("UPDATE devices SET last_status='deleted' WHERE id=?", (device,))
+            record_receipt(db, device, instant, "deleted", 410)
             return JSONResponse({"status": "deleted"}, 410)
         row = db.execute(
             "SELECT id,payload FROM notifications WHERE device_id=? AND delivery_id=?", key
         ).fetchone()
         if row:
             if row["payload"] != payload:
-                db.execute("UPDATE devices SET last_status='conflict' WHERE id=?", (device,))
+                record_receipt(db, device, instant, "conflict", 409, row["id"])
                 return JSONResponse({"status": "conflict"}, 409)
             nid, status, code = row["id"], "duplicate", 200
         else:
@@ -96,9 +107,7 @@ def store(path, token_digest, delivery_id, payload, size):
 
             capture(db, nid, instant)
             status, code = "accepted", 201
-        db.execute(
-            "UPDATE devices SET last_received=?,last_status=? WHERE id=?", (instant, status, device)
-        )
+        record_receipt(db, device, instant, status, code, nid)
     if status == "accepted":
         cleanup_after_write(path)
     return JSONResponse(
@@ -106,12 +115,9 @@ def store(path, token_digest, delivery_id, payload, size):
     )
 
 
-def record_invalid(path, key):
+def record_invalid(path, key, code):
     with connect(path, write=True) as db:
-        db.execute(
-            "UPDATE devices SET last_status='invalid' WHERE token_digest=? AND revoked_at IS NULL",
-            (key,),
-        )
+        record_receipt(db, authenticate(db, key), now(), "invalid", code)
 
 
 @router.post("/notifications")
@@ -124,11 +130,11 @@ async def receive(request: Request):
     with connect(path) as db:
         authenticate(db, key)
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
-        await run_in_threadpool(record_invalid, path, key)
+        await run_in_threadpool(record_invalid, path, key, 415)
         raise HTTPException(415, "JSON 형식이 필요합니다.")
     try:
         values = parse(await request.body())
     except (ValueError, RecursionError):
-        await run_in_threadpool(record_invalid, path, key)
+        await run_in_threadpool(record_invalid, path, key, 422)
         raise HTTPException(422, "알림 항목을 확인해 주세요.") from None
     return await run_in_threadpool(store, path, key, *values)

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 
 from .auth import COOKIE, digest
-from .database import connect, now
+from .database import RECEIPT_TTL, connect, now
 
 router = APIRouter()
 DAY = 86400 * 1000000
@@ -138,6 +138,7 @@ def delivery_digest(device_id, delivery_id):
 
 
 def delete_rows(db, rows, instant):
+    db.execute("DELETE FROM receipt_log WHERE received_at<=?", (instant - RECEIPT_TTL,))
     db.execute(
         "DELETE FROM delivery_jobs WHERE updated<=? AND status NOT IN ('sending','waiting','pending')",
         (instant - 30 * DAY,),

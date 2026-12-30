@@ -6,6 +6,8 @@ from time import monotonic, sleep, time_ns
 from .connections import SCHEMA as CONNECTIONS
 from .results import SCHEMA as RESULTS
 
+RECEIPT_TTL = 30 * 86_400 * 1_000_000
+
 DELIVERIES = """
 CREATE TABLE IF NOT EXISTS delivery_jobs(
  id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -64,6 +66,16 @@ CREATE TABLE IF NOT EXISTS notifications (
     UNIQUE(device_id,delivery_id)
 );
 CREATE INDEX IF NOT EXISTS stored_order ON notifications(stored_at,id);
+CREATE TABLE IF NOT EXISTS receipt_log (
+    id INTEGER PRIMARY KEY,
+    device_id INTEGER NOT NULL REFERENCES devices(id),
+    received_at INTEGER NOT NULL,
+    code INTEGER,
+    notification_id INTEGER REFERENCES notifications(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS receipt_device ON receipt_log(device_id,received_at,id);
+CREATE INDEX IF NOT EXISTS receipt_age ON receipt_log(received_at);
+CREATE INDEX IF NOT EXISTS receipt_original ON receipt_log(notification_id);
 CREATE TABLE IF NOT EXISTS rules (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     version INTEGER NOT NULL,
@@ -157,6 +169,17 @@ def initialize(path):
                     raise
                 sleep(0.05)
         db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + CONNECTIONS + RESULTS + DELIVERIES)
+        # Earlier releases kept only successful originals. NULL means the response
+        # was not logged. Repeated initialization must not duplicate these rows.
+        db.execute(
+            """INSERT INTO receipt_log(device_id,received_at,notification_id)
+               SELECT n.device_id,n.stored_at,n.id FROM notifications n
+               WHERE n.stored_at>? AND NOT EXISTS(
+                   SELECT 1 FROM receipt_log l WHERE l.notification_id=n.id
+                   AND (l.code IS NULL OR l.code=201))
+               ORDER BY n.stored_at,n.id""",
+            (now() - RECEIPT_TTL,),
+        )
         db.execute("""INSERT OR IGNORE INTO activations SELECT id,revision,
             (SELECT coalesce(max(id),0) FROM notifications) FROM rules WHERE active=1""")
         # The admin and ingest services may initialize the same M2 file concurrently.
