@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Relay · 처리로직</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7fb}
+#relay{--bg:light-dark(#f6f7fb,#11131b);--paper:light-dark(#fff,#1b1e29);--ink:light-dark(#191d30,#f0f1fb);--sub:light-dark(#626a81,#b0b7cd);--hair:light-dark(#e1e4ed,#353949);--faint:light-dark(#f5f6fa,#242838);--purple:light-dark(#6446df,#ae9cff);--green:light-dark(#067554,#58d6ab);--red:light-dark(#c23a4a,#ff8f9b);--blue:light-dark(#2260cd,#76acff);--orange:light-dark(#b55816,#ffb976);--radius:16px;--ease:cubic-bezier(.23,1,.32,1);min-height:100vh;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;letter-spacing:-.022em;font-variant-numeric:tabular-nums;word-break:keep-all}
+#relay *{box-sizing:border-box}#relay :where(h1,h2,h3,p,dl,dd){margin:0}#relay button,#relay input,#relay select{font:inherit;letter-spacing:inherit;color:inherit}#relay button{cursor:pointer;background:transparent;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;padding:0;font-weight:550;transition:transform 135ms var(--ease),background-color 150ms,color 150ms,border-color 150ms}#relay button:active{transform:scale(.975)}#relay :focus-visible{outline:3px solid var(--purple);outline-offset:3px}#relay ::selection{background:#dcd4ff;color:#21174f}
+#relay .ic{display:block;flex:none;width:18px;height:18px}#relay .flex{display:flex;align-items:center;gap:10px}#relay .between{display:flex;align-items:center;justify-content:space-between;gap:14px}#relay h1{font-size:27px;letter-spacing:-.038em;font-weight:730}#relay h2{font-size:17px;font-weight:670;letter-spacing:-.03em}#relay h3{font-size:15px}#relay small,#relay .sub{font-size:13px;color:var(--sub);font-weight:450}#relay .wrap{max-width:1272px;margin:auto;padding:0 44px}#relay header{background:var(--paper);border-bottom:1px solid var(--hair)}#relay header>.wrap{height:70px;display:flex;align-items:center;gap:48px}#relay .word{font-size:24px;font-weight:760;letter-spacing:-.039em;gap:9px}#relay .word svg{width:31px;height:31px;color:var(--purple)}#relay nav{display:flex;align-self:stretch;gap:29px}#relay nav button{color:var(--sub);position:relative;font-size:14px;white-space:nowrap}#relay nav button[aria-current]{color:var(--purple);font-weight:680}#relay nav button[aria-current]:after{content:'';position:absolute;bottom:-1px;width:100%;height:3px;border-radius:2px;background:var(--purple)}
+#relay .system{margin-left:auto;gap:16px}#relay .device{font-size:13px;gap:7px;color:var(--sub)}#relay .dot{width:7px;height:7px;flex:none;border-radius:50%;background:#16b583;display:inline-block}#relay .settings{height:34px;width:34px;border:1px solid var(--hair);border-radius:10px}#relay .heading{padding:31px 0 22px}#relay .ctrl{font-size:13px;min-height:35px;background:var(--paper);border:1px solid var(--hair);border-radius:9px;padding:7px 12px;white-space:nowrap}#relay .ctrl .ic{width:16px;height:16px}#relay .primary{background:#6145d8;color:white;border-color:#6145d8}#relay .panel{border:1px solid var(--hair);background:var(--paper);border-radius:var(--radius);min-width:0}
+#relay .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}#relay .stat{display:block;text-align:left;padding:19px 21px;background:var(--paper);border:1px solid var(--hair);border-radius:var(--radius);--tone:var(--purple)}#relay .stat:nth-child(2){--tone:var(--blue)}#relay .stat:nth-child(3){--tone:var(--green)}#relay .stat:nth-child(4){--tone:var(--orange)}
+#relay .stat .mark,#relay .tile{background:color-mix(in srgb,var(--tone,var(--purple)) 10%,var(--paper));color:var(--tone,var(--purple));width:33px;height:33px;display:grid;place-items:center;border-radius:10px;flex:none}#relay .stat .mark svg{width:19px;height:19px}#relay .stat .label{font-size:14px;font-weight:590;color:var(--sub)}#relay .stat .go{margin-left:auto;color:var(--sub);width:15px;opacity:.8}#relay .metric{margin-top:13px;gap:8px;display:flex;align-items:baseline;flex-wrap:wrap}#relay .value{font-size:34px;letter-spacing:-.036em;line-height:1.14;font-weight:670}#relay .metric small{font-size:12.5px;margin-left:3px}#relay .dash{display:grid;grid-template-columns:minmax(0,2.12fr) minmax(292px,1fr);gap:18px;margin:18px 0}#relay .chart,#relay .platforms{padding:22px 24px 18px}#relay .segment{display:flex;background:var(--faint);border-radius:9px;padding:3px;gap:3px}#relay .segment button{color:var(--sub);padding:5px 12px;min-height:27px;font-size:12px;white-space:nowrap;border-radius:7px}#relay .segment [aria-pressed=true]{background:var(--paper);color:var(--ink);box-shadow:0 1px 4px #13143a1a;font-weight:650}#relay .rate{margin:9px 0 0;display:flex;align-items:baseline;gap:12px}#relay .rate strong{font-size:30px;letter-spacing:-.035em;line-height:1.3}#relay .rate small{font-size:13px}#relay .plot{height:195px;position:relative;margin-top:11px}#relay .plot svg{display:block;overflow:visible}#relay .plot input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:crosshair}#relay .plot:focus-within{outline:2px solid var(--purple);border-radius:6px}#relay .tip{position:absolute;pointer-events:none;white-space:nowrap;background:var(--ink);color:var(--paper);font-size:12px;font-weight:570;padding:6px 10px;border-radius:7px;box-shadow:0 3px 8px #18172914}#relay .tip b{margin-left:9px}
+#relay .link{color:var(--sub);font-size:13px;gap:3px;min-height:32px}#relay .link svg{width:15px;height:15px}#relay .platforms{display:flex;flex-direction:column}#relay .plist{display:grid;flex:1;margin-top:11px}#relay .prow{gap:10px;min-height:60px}#relay .prow+.prow{border-top:1px solid var(--hair)}#relay .symbol{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:10px;overflow:hidden}#relay .symbol>svg{width:100%;height:100%}#relay .name{display:block;font-size:14px;font-weight:610;letter-spacing:-.015em}#relay .meta{display:block;color:var(--sub);font-size:12px;margin-top:1px}#relay .switch{width:36px;height:21px;border-radius:12px;background:light-dark(#c4c9d5,#535b70);padding:3px;display:block;flex:none;position:relative}#relay .switch[aria-checked=true]{background:#7051e6}#relay .switch:before{content:"";width:15px;height:15px;border-radius:50%;background:white;display:block;box-shadow:0 1px 2px #14163126;transition:transform 180ms var(--ease)}#relay .switch[aria-checked=true]:before{transform:translateX(15px)}#relay .switch:after{position:absolute;content:"";inset:-11px -4px}
+#relay .sectionhead{padding:18px 24px 13px}#relay .record{display:grid;align-items:center;grid-template-columns:1.06fr 1.3fr 1.38fr .78fr .65fr 16px;gap:14px;padding:12px 24px;font-size:13.5px;text-align:left;width:100%;min-height:57px;border-top:1px solid var(--hair);font-weight:480}#relay .record.caption{color:var(--sub);background:color-mix(in srgb,var(--faint) 60%,var(--paper));font-size:12px;min-height:36px;padding-block:7px;font-weight:530}#relay .record .symbol{width:27px;height:27px;border-radius:8px}#relay .record .ic{width:15px;height:15px}#relay .result{display:inline-flex;align-items:center;justify-self:start;gap:5px;font-size:12px;font-weight:580;color:var(--green);background:color-mix(in srgb,var(--green) 8%,var(--paper));padding:3px 9px;border-radius:20px}#relay .fail{color:var(--red);background:color-mix(in srgb,var(--red) 9%,var(--paper))}#relay .time{color:var(--sub);font-size:13px}#relay footer.wrap{padding-block:18px 25px;color:var(--sub);font-size:12px}#relay .line{display:grid;grid-template-columns:1fr 1.18fr 1fr 20px;gap:18px;align-items:center;border-top:1px solid var(--hair);width:100%;text-align:left;padding:19px 24px}#relay .pair{display:grid;gap:6px}#relay .line .ic{color:var(--sub)}#relay .plain{padding:22px 24px}#relay .plain+.plain{border-top:1px solid var(--hair)}#relay .dim{color:var(--sub)}#relay .stack{display:grid;gap:15px}#relay .flowmid{display:flex;align-items:center;justify-content:space-between;gap:12px}#relay .flowmid .ic{color:var(--purple)}#relay .rowlist{overflow:hidden}#relay .tag{color:var(--purple);background:color-mix(in srgb,var(--purple) 9%,var(--paper));font-weight:570;font-size:12px;padding:4px 8px;border-radius:6px}
+#relay dialog{width:min(465px,94%);margin:auto;padding:25px;border:none;border-radius:18px;background:var(--paper);color:var(--ink);box-shadow:0 18px 80px #11132730}#relay dialog::backdrop{background:#12172c55}#relay dialog[open]{opacity:1;transform:translateY(0) scale(1);transition:opacity 180ms var(--ease),transform 210ms var(--ease);@starting-style{opacity:0;transform:translateY(5px) scale(.975)}}#relay .box{padding:15px 16px;background:var(--faint);border-radius:12px;overflow-wrap:anywhere}#relay .details{display:grid;gap:15px;margin-top:19px}#relay .details p{line-height:1.7}#relay .details .between{flex-wrap:wrap}#relay .details dl{display:grid;grid-template-columns:86px 1fr;gap:14px}#relay dt{color:var(--sub)}#relay dd{overflow-wrap:anywhere}#relay .close{width:32px;height:32px;background:var(--faint);border-radius:9px}#relay .bad{color:var(--red)}#relay .good{color:var(--green)}#relay .field{display:block;width:100%;margin-top:7px;background:var(--paper);border:1px solid var(--hair);border-radius:9px;padding:9px 12px}#relay code{font-size:13px;overflow-wrap:anywhere}#relay .platformPage{max-width:780px}#relay .empty{padding:40px;text-align:center;color:var(--sub)}
+@media(hover:hover) and (pointer:fine){#relay .stat:hover,#relay .ctrl:hover,#relay .settings:hover{border-color:var(--purple)}#relay .primary:hover{background:#5333c3}#relay .link:hover,#relay nav button:hover{color:var(--purple)}#relay button.record:hover,#relay button.line:hover,#relay .close:hover{background:var(--faint)}}
+@media(max-width:1050px){#relay .wrap{padding:0 24px}#relay header>.wrap{gap:30px}#relay nav{gap:21px}#relay .stats{gap:12px}#relay .stat{padding:16px}#relay .stat .flex{gap:7px}#relay .chart,#relay .platforms{padding:18px}#relay .dash{gap:14px;margin:14px 0}#relay .record{padding-inline:18px}}
+@media(max-width:880px){#relay .device span:last-child{display:none}#relay .stat .go{display:none}#relay .stat .label{font-size:13px}#relay .stat{padding:14px}#relay .metric{gap:3px}#relay .metric small{font-size:12px}#relay .dash{grid-template-columns:minmax(0,1fr) 250px}#relay .stat .mark{width:28px;height:28px}#relay .value{font-size:28px}#relay .record{gap:9px;grid-template-columns:1fr 1.15fr 1.32fr .65fr .65fr 14px;font-size:13px}#relay .wrap{padding:0 18px}#relay .segment button{padding:5px 8px}#relay .system{gap:8px}#relay .line{padding:15px;gap:10px}}
+@media(max-width:730px){#relay header>.wrap{height:auto;display:grid;grid-template-columns:1fr auto;gap:0;padding-top:12px}#relay .word{justify-self:start}#relay .device span:last-child{display:inline}#relay nav{grid-column:1/-1;grid-row:2;justify-content:space-between;gap:5px;margin-top:8px}#relay nav button{height:43px;font-size:13px}#relay .word{font-size:21px}#relay .word svg{width:27px}#relay .heading{padding:20px 0 14px}#relay h1{font-size:23px}#relay .stats{grid-template-columns:1fr 1fr;gap:10px}#relay .stat .go{display:block}#relay .dash{grid-template-columns:1fr;gap:12px;margin:12px 0}#relay .plot{height:173px}#relay .platforms{padding-bottom:8px}#relay .plist{margin-top:4px}#relay .prow{min-height:57px}#relay .caption,#relay .record.caption{display:none}#relay .record{grid-template-columns:minmax(0,1fr) auto auto;gap:4px 10px;padding:13px 16px}#relay .record .source{grid-column:1;grid-row:1}#relay .record .process{display:none}#relay .record .dest{grid-row:2;grid-column:1;color:var(--sub);font-size:12px;padding-left:37px;gap:5px}#relay .dest .symbol{display:none}#relay .record .result{grid-column:2;grid-row:1;justify-self:end}#relay .record .time{grid-column:2;grid-row:2;font-size:12px}#relay .record>.ic{grid-row:1/3;grid-column:3}#relay .sectionhead{padding:14px 16px}#relay .line{grid-template-columns:1fr 18px;gap:9px;padding:18px}#relay .line>.ic{grid-column:2;grid-row:1/4}#relay .flowmid{justify-content:start;grid-row:1;font-size:16px;color:var(--purple)}#relay .flowmid .ic{display:none}#relay .line .pair{display:flex;flex-wrap:wrap;gap:12px}#relay .line .pair:before{content:"수집";color:var(--sub);align-self:center;font-size:12px}#relay .line .pair:nth-child(3):before{content:"제공"}#relay .line .symbol{width:24px;height:24px}#relay .line .flex{gap:6px;font-size:13px}#relay .field{font-size:16px}#relay .plain{padding:17px}#relay .metric{margin-top:11px;gap:5px}#relay .toggleLabel{font-size:12px}#relay .historyHead{flex-wrap:wrap}}
+@media(max-width:420px){#relay .wrap{padding-inline:13px}#relay .stat{padding:13px 11px}#relay .stat .go{display:none}#relay .chart,#relay .platforms{padding-inline:14px}#relay h2{font-size:16px}#relay .segment button{padding:4px 7px}#relay .metric small{font-size:11px}#relay .rate{gap:8px}#relay .rate small{font-size:12px}#relay .stat .label{font-size:12.5px}#relay .heading .flex{gap:6px}#relay .device{font-size:12px}#relay .between{gap:8px}#relay .value{font-size:26px}#relay .stat .mark{width:24px;height:24px;border-radius:7px}#relay .stat .mark svg{width:16px;height:16px}#relay .metric{gap:2px}#relay dialog{padding:18px}}
+@media(max-width:360px){#relay .stat .mark{display:none}#relay .metric{display:grid}#relay .metric small{margin-left:0}#relay nav button{font-size:12px}#relay .rate{align-items:start;flex-direction:column;gap:0}#relay .chart .between{flex-wrap:wrap}#relay .device .ic{display:none}}
+@media(prefers-reduced-motion:reduce){#relay *{transition:none!important}}
+#relay.keys *{transition:none!important}
+#relay .sim{font-size:12px}#relay .toggleLabel{gap:6px}
+@media(max-width:500px){#relay .sim{display:none}#relay .stat .go{display:none}}
+@media(max-width:390px){#relay .stat .label{font-size:12px}#relay .stat .flex{gap:5px}#relay .chart h2{font-size:15px}}
+@media(max-width:760px){#relay .line .sourcepair{display:flex;gap:7px;align-items:center}#relay .line .sourcepair:before{content:"수집";color:var(--sub);font-size:12px}}
+@media(min-width:731px){#relay .sourcepair{display:flex;align-items:center}}
+#relay .studio{display:grid;grid-template-columns:minmax(0,1.82fr) minmax(330px,1fr);align-items:start;gap:20px}
+#relay .rail{display:grid;gap:18px;min-width:0}
+#relay .pad{padding:23px 25px;min-width:0}
+#relay .section+.section,#relay .divided{border-top:1px solid var(--hair)}
+#relay .lineup{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#relay .shade{background:var(--faint);border-radius:12px}
+#relay .hint{font-size:13px;color:var(--sub);line-height:1.65}
+#relay .purple{color:var(--purple)}
+#relay .small-icon .ic,#relay .ctrl .ic{width:16px;height:16px}
+#relay .titler{display:flex;align-items:center;gap:23px}
+#relay .studio h2{font-size:16px}
+#relay .headline{display:flex;align-items:center;justify-content:space-between;padding:28px 0 21px;gap:15px;flex-wrap:wrap}
+#relay .headline .segment{background:light-dark(#e9ebf3,#292d3b);padding:4px;border-radius:11px}
+#relay .segment button{font-size:13px;min-height:31px;gap:6px;padding:5px 15px}
+#relay .segment button[aria-pressed=true]{color:var(--purple)}
+#relay .segment .ic{width:16px;height:16px}
+#relay .headline .ctrl,#relay .foot .ctrl{min-height:38px;padding-inline:17px}
+#relay .pairing{display:grid;grid-template-columns:1fr 25px 1.22fr;gap:12px;align-items:end}
+#relay .pairing .arrow{margin-bottom:12px;color:var(--sub);justify-self:center}
+#relay .lab{min-height:27px;font-weight:610;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
+#relay .lab .link{min-height:24px;font-size:12.5px}
+#relay .selectbox{display:flex;align-items:center;position:relative;background:var(--paper)}
+#relay .selectbox>.symbol,#relay .selectbox>.ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:7px;pointer-events:none}
+#relay .selectbox>.ic{color:var(--purple);width:19px;height:19px;left:14px}
+#relay select,#relay input:not([type=checkbox]),#relay textarea{width:100%;border-radius:9px;border:1px solid light-dark(#d8dce7,#44495c);background:var(--paper);color:var(--ink);min-width:0;padding:10px 12px;font:inherit}
+#relay .selectbox select{padding-left:45px;font-weight:550;height:45px}
+#relay select{appearance:none;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23798296' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:calc(100% - 12px) center;padding-right:34px;text-overflow:ellipsis}
+#relay select option{background:var(--paper);color:var(--ink)}
+#relay .pairing>div{min-width:0}
+#relay .groups{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+#relay .kind{font-size:13px;padding:8px 13px;gap:9px;border:1px solid var(--hair);border-radius:9px}
+#relay .kind span{font-size:12px;font-weight:500;color:var(--sub)}
+#relay .kind[aria-pressed=true]{color:var(--purple);border-color:color-mix(in srgb,var(--purple) 60%,var(--paper));background:color-mix(in srgb,var(--purple) 6%,var(--paper));font-weight:630}
+#relay .kind[aria-pressed=true] span{color:inherit}
+#relay .samplehead{margin:22px 0 10px}
+#relay .samplehead .flex,#relay .pager{gap:7px}
+#relay .pager{display:flex;align-items:center;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+#relay .minib{width:27px;height:27px;border-radius:7px;border:1px solid var(--hair);color:var(--sub)}
+#relay .minib .ic{width:15px;height:15px}
+#relay .previous{transform:rotate(180deg)}
+#relay .notice{padding:19px 20px;border-radius:13px;background:var(--faint)}
+#relay .notice .symbol{width:24px;height:24px;border-radius:7px}
+#relay .note{font-size:18px;line-height:1.95;font-weight:530;white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;cursor:text;margin-top:11px;letter-spacing:-.021em}
+#relay mark,#relay .fieldchip{color:var(--t);background:color-mix(in srgb,var(--t) 12%,var(--paper));border-radius:5px}
+#relay mark{padding:3px 0;box-shadow:2px 0 color-mix(in srgb,var(--t) 12%,var(--paper)),-2px 0 color-mix(in srgb,var(--t) 12%,var(--paper));cursor:text}
+#relay .fieldchip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:570;padding:5px 9px;border-radius:7px}
+#relay .fieldchip button{width:16px;height:18px;color:inherit}
+#relay .fieldchip svg{width:13px;height:13px}
+#relay .ball{background:var(--t);width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+#relay .intro{margin:14px 0 13px;display:flex;align-items:center;gap:6px}
+#relay .intro svg{width:16px;height:16px}
+#relay .notice .name{font-size:13.5px}
+#relay .tokens{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:13px}
+#relay .preview{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px}
+#relay .preview+.preview{border-top:1px solid var(--hair)}
+#relay .preview .flex{gap:7px}
+#relay .preview>div{min-width:0;overflow-wrap:anywhere}
+#relay .preview>div:last-child{text-align:right;font-weight:560;word-break:break-word}
+#relay .preview .req,#relay .tiny{font-size:11.5px;color:var(--sub);font-weight:450}
+#relay .preview .req{color:var(--red)}
+#relay .previewWrap{margin:12px 0 8px}
+#relay .wide{width:100%}
+#relay .success{display:flex;gap:5px;align-items:center;font-weight:580;color:var(--green);font-size:12.5px}
+#relay .success.bad{color:var(--red)}
+#relay .success .ic{width:15px;height:15px}
+#relay .inspect{padding:11px 14px;background:var(--faint);border-radius:9px;font-size:13px;overflow-wrap:anywhere}
+#relay .failrow{display:flex;align-items:center;justify-content:space-between;gap:15px}
+#relay .failrow select{width:44%}
+#relay .plat{display:flex;gap:10px;align-items:center;width:100%;padding:14px 0;text-align:left;justify-content:flex-start}
+#relay .plat+.plat{border-top:1px solid var(--hair)}
+#relay .plat .symbol{width:35px;height:35px}
+#relay .plat .bodytxt{flex:1;min-width:0;overflow-wrap:anywhere}
+#relay .plat .ic:last-child{color:var(--sub);width:15px}
+#relay .plat .symbol .ic{width:18px;color:var(--t,var(--purple))}
+#relay .plat .symbol{background:color-mix(in srgb,var(--t,var(--purple)) 10%,var(--paper))}
+#relay .platlist{margin-top:6px}
+#relay .notice code{font-size:12px}
+#relay .code{padding:13px 14px;background:light-dark(#f6f7fb,#161823);border-radius:12px;font:13px/1.6 ui-monospace,Menlo,monospace;display:grid;gap:4px;margin-top:11px}
+#relay .code .json{display:grid;grid-template-columns:minmax(76px,auto) 1fr 7px;align-items:center;gap:7px;padding-left:13px}
+#relay .json label{color:var(--purple);word-break:break-all;max-width:145px}
+#relay .code .json input{font-family:inherit;font-size:13px;padding:7px 8px;border-radius:6px;color:var(--green)}
+#relay .code .json input[aria-invalid=true]{border-color:var(--red);color:var(--red)}
+#relay .code .literal{display:flex;align-items:center;color:var(--green);gap:4px}
+#relay .code .literal input{flex:1}
+#relay .warn{font-size:13px;color:var(--red);margin-top:8px;overflow-wrap:anywhere}
+#relay .actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#relay dialog{width:min(548px,94%);padding:26px;max-height:91dvh}
+#relay .foot{display:flex;align-items:center;justify-content:flex-end;gap:9px;padding-top:5px;flex-wrap:wrap}
+#relay .foot .left{margin-right:auto}
+#relay .sheet{display:grid;gap:17px;margin-top:19px}
+#relay .sheet label{display:grid;gap:6px;font-weight:560;font-size:13.5px}
+#relay .schema{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 38px 28px;gap:9px}
+#relay .schema input[type=checkbox]{margin:auto;width:17px;height:17px;accent-color:var(--purple)}
+#relay .schema button:disabled{opacity:.32;cursor:default}
+#relay .fields{display:grid;gap:9px}
+#relay .pop{position:fixed;z-index:10;box-shadow:0 8px 28px #17133125,0 2px 7px #17133110;padding:6px;border-radius:13px;color:var(--ink);background:var(--paper);width:215px;max-width:92vw;max-height:45dvh;overflow:auto;transform-origin:top left;transition:transform 155ms var(--ease),opacity 155ms var(--ease);@starting-style{transform:scale(.97) translateY(-3px);opacity:0}}
+#relay .pop .item{display:flex;width:100%;justify-content:flex-start;gap:9px;border-radius:7px;padding:8px 10px;font-size:13px;overflow-wrap:anywhere;text-align:left}
+#relay .pop .item span:last-child{margin-left:auto}
+#relay .pop .item[aria-pressed=true]{color:var(--purple)}
+#relay .pop p{font-size:12px;color:var(--sub);padding:6px 10px 9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-bottom:1px solid var(--hair);margin-bottom:4px}
+#relay .srmsg{font-size:13px;color:var(--green);margin-bottom:14px}
+#relay .listing{display:grid;grid-template-columns:1.25fr 1.15fr 1.25fr 1.3fr 115px 55px;gap:18px;align-items:center;padding:18px 23px}
+#relay .listing>*,#relay .plain>*{min-width:0;overflow-wrap:anywhere}
+#relay .listing+.listing{border-top:1px solid var(--hair)}
+#relay .listing .link{font-size:14px;text-align:left;justify-content:flex-start}
+#relay .listing:first-child{font-size:12.5px;color:var(--sub);background:var(--faint);padding-block:12px}
+#relay .listing .flex{gap:7px}
+#relay .listing .flex .symbol{width:28px;height:28px;border-radius:8px}
+#relay .listentry+.listentry{border-top:1px solid var(--hair)}
+#relay .listentry{display:flex;align-items:center;justify-content:space-between;padding:20px 24px;gap:18px}
+#relay .listentry .flex{min-width:0}
+#relay .listentry .bodytxt{overflow-wrap:anywhere;min-width:0}
+#relay .testmsg{font:inherit;resize:vertical;line-height:1.6}
+#relay .testlist{display:grid;gap:12px}
+#relay .testItem{overflow-wrap:anywhere;display:grid;gap:7px}
+#relay .testItem+.testItem{padding-top:14px;border-top:1px solid var(--hair)}
+#relay .testItem p{font-size:13px;line-height:1.7;white-space:pre-wrap}
+#relay .break{overflow-wrap:anywhere}
+#relay .item-name{font-size:14px;font-weight:590}
+#relay .schema .minib{border:none}
+#relay .tag{white-space:nowrap}
+#relay .code .hint{font-family:-apple-system,BlinkMacSystemFont,sans-serif}
+#relay .dev{color:var(--sub);font-size:13px;display:flex;gap:7px;align-items:center}
+#relay button:disabled{opacity:.48;cursor:default}
+#relay .confirm{font-weight:550;line-height:1.8}
+@media(hover:hover){#relay .item:hover,#relay .minib:hover,#relay .plat:hover{background:var(--faint)}#relay .kind:hover{border-color:var(--purple)}#relay .link.purple:hover{text-decoration:underline}}
+@media(max-width:1020px){#relay .pad{padding:19px}#relay .studio{grid-template-columns:minmax(0,1.63fr) minmax(280px,1fr);gap:14px}#relay .pairing{gap:6px}#relay .listing{gap:10px;padding:15px}#relay .failrow{flex-wrap:wrap}#relay .failrow select{width:100%}}
+@media(max-width:820px){#relay .studio{grid-template-columns:1fr}#relay .rail{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:14px}#relay .listing{grid-template-columns:1fr 1fr 1.3fr 100px 57px}#relay .listing>:nth-child(4){display:none}#relay .headline{padding-top:21px}}
+@media(max-width:730px){#relay nav{gap:27px;justify-content:flex-start}#relay .headline{position:relative}#relay h1{font-size:22px}#relay .titler{width:100%;justify-content:space-between;flex-wrap:wrap;gap:14px}#relay .titler .segment{width:100%}#relay .titler .segment button{flex:1}#relay .headline .actions{position:absolute;right:0;top:19px}#relay .headline .ctrl{min-height:34px;padding:5px 10px}#relay .listing{grid-template-columns:minmax(0,1fr) auto auto;gap:8px 12px}#relay .listing:first-child{display:none}#relay .listing>:nth-child(2){grid-column:1;grid-row:2}#relay .listing>:nth-child(3){grid-column:1/3;grid-row:3}#relay .listing>:nth-child(4){display:block;grid-column:1/-1;grid-row:4;color:var(--sub);font-size:13px}#relay .listing>:nth-child(5){grid-column:2;grid-row:1}#relay .listing>:nth-child(6){grid-column:3;grid-row:1}#relay .listing>:nth-child(2):before{content:"데이터 · ";color:var(--sub)}#relay .listing>:nth-child(4):before{content:"실패 시 · "}#relay .rail{grid-template-columns:1fr}#relay .listentry{align-items:flex-start;flex-wrap:wrap;padding:16px}#relay .headline{padding-bottom:15px}#relay .pad{padding:17px}#relay .note{font-size:17px}#relay .schema{gap:5px}#relay .dev{font-size:12px}#relay .hint{font-size:12.5px}}
+@media(max-width:550px){#relay .pairing{grid-template-columns:1fr;gap:13px}#relay .arrow{display:none}#relay .pairing .lab{min-height:29px}#relay .kind{padding:7px 9px;gap:5px;font-size:12.5px}#relay .groups{gap:6px}#relay .notice{padding:15px}#relay .sheet .field,#relay input:not([type=checkbox]),#relay select,#relay textarea{font-size:16px}#relay .code .json{grid-template-columns:1fr;padding-left:0;gap:2px}#relay .code .json>span:last-child{display:none}#relay .code .json label{max-width:100%}#relay .code .json input{font-size:14px}#relay .schema input:not([type=checkbox]){padding:9px 6px;font-size:14px}#relay dialog{padding:17px}#relay .dev .ic{display:none}#relay .samplehead .hint{font-size:12px}#relay .note{line-height:1.95}#relay .samplehead{flex-wrap:wrap}#relay .preview .flex{flex-wrap:wrap}#relay .preview{gap:7px}}
+@media(max-width:370px){#relay .dev span:last-child{display:none}#relay .headline .ctrl{padding-inline:8px}#relay h1{font-size:20px}#relay .headline .actions{gap:5px}#relay .kind{padding-inline:7px}#relay .pad{padding-inline:13px}#relay .schema{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px 23px}}
+@media(pointer:coarse){#relay .pop .item{min-height:44px}#relay .tokens .fieldchip{min-height:36px}#relay .pager .minib{width:35px;height:35px}}
+
+#relay .mainrail{grid-template-columns:1fr}#relay .rail>*{min-width:0}#relay .fieldchip{overflow-wrap:anywhere}#relay .fieldchip button{flex-shrink:0}#relay .shade{overflow-wrap:anywhere}#relay .json .literal{min-width:0}#relay .code .json{min-width:0}#relay .previewWrap{overflow-wrap:anywhere}
+#relay .warn:empty{display:none}
+#relay .pop .item{padding-block:6px}
+#relay .pop p{padding-block:4px 7px}
+#relay .listing{grid-template-columns:1.02fr .96fr 1fr 1.3fr 103px 54px 1.26fr;gap:15px}
+#relay .listing .joined{grid-column:4;grid-row:1}
+#relay .listing .joined .meta{font-size:12.5px;line-height:1.75;overflow-wrap:anywhere}
+#relay .listing>:nth-child(4){grid-column:5;grid-row:1}
+#relay .listing>:nth-child(5){grid-column:6;grid-row:1}
+#relay .listing>:nth-child(6){grid-column:7;grid-row:1;justify-self:end}
+#relay .listing{grid-template-columns:1.12fr 1fr .95fr 1.3fr 1.4fr 103px 54px}
+#relay .listing .joined .meta{color:var(--sub)}
+#relay .code input::placeholder{color:var(--sub)}
+@media(max-width:990px){#relay .listing{grid-template-columns:1fr 1fr 1fr 1.15fr 95px 54px;gap:10px}#relay .listing>:nth-child(4){display:none}#relay .listing>:nth-child(5){grid-column:5}#relay .listing>:nth-child(6){grid-column:6}}
+@media(max-width:730px){#relay .listing{grid-template-columns:minmax(0,1fr) auto auto}#relay .listing>:nth-child(4){display:block;grid-row:4;grid-column:1/-1}#relay .listing>:nth-child(5){grid-column:2}#relay .listing>:nth-child(6){grid-column:3}#relay .listing .joined{grid-row:5;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:5px;font-size:13px;color:var(--sub)}#relay .listing .joined:before{content:"플랫폼 · "}#relay .listing .joined .meta{margin-top:0;line-height:1.5}}
+@media(pointer:coarse){#relay .pop .item{min-height:44px}}
+</style>
+</head>
+<body>
+<div id="relay" lang="ko">
+<header><div class="wrap">
+<button class="word" data-page="0" aria-label="Relay 홈"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><path d="M2 11 14 4q2-1 4 0l12 7-6 3.5L16 10l-8 4.5z"/><path d="m2 18 12-7q2-1 4 0l12 7-6 3.5-8-4.5L8 21.5Z" opacity=".73"/><path d="m2 25 12-7q2-1 4 0l12 7-6 3.5-8-4.5-8 4.5Z" opacity=".46"/></g></svg>Relay</button>
+<nav aria-label="주 메뉴"></nav><div class="flex system"></div>
+</div></header>
+<main class="wrap" id="work"></main>
+<footer class="wrap between"><span>Relay · 개인 서버 시안</span><span>예시 데이터 사용 중</span></footer>
+<dialog aria-labelledby="modalTitle"></dialog>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('relay'), $=s=>root.querySelector(s), work=$('#work'), modal=$('dialog')
+const icons={
+apps:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+flow:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><path d="M6.5 10v5a2.5 2.5 0 0 0 2.5 2.5h5M10 6.5h5a2.5 2.5 0 0 1 2.5 2.5v5"/>',
+tool:'<path d="M12 2 3 7v10l9 5 9-5V7L12 2ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/>',
+plug:'<path d="m14 6 4-4m0 8 4-4M11 4l9 9m-7-7-3 3a4 4 0 0 0 0 5 4 4 0 0 0 5 0l3-3M4 11l9 9M6 13l-3 3a3.5 3.5 0 1 0 5 5l3-3"/>',
+go:'<path d="m9 6 6 6-6 6"/>',diag:'<path d="M6 18 18 6M6 6h12v12"/>',phone:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
+gear:'<path d="m10 2-.6 2.4-2 .9L5 4 2.8 8l1.8 1.7v4.6L2.8 16 5 20l2.4-1.3 2 .9L10 22h4l.6-2.4 2-.9L19 20l2.2-4-1.8-1.7V9.7L21.2 8 19 4l-2.4 1.3-2-.9L14 2Z"/><circle cx="12" cy="12" r="3.5"/>',
+close:'<path d="m6 6 12 12M6 18 18 6"/>',arrow:'<path d="M4 12h16m-6-6 6 6-6 6"/>',
+pause:'<path d="M8 5v14m8-14v14" stroke-width="3"/>',play:'<path d="m6 4 13 8-13 8z"/>',
+ok:'<path d="m5 12 4 4L19 6"/>',error:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.1"/>',
+plus:'<path d="M5 12h14M12 5v14"/>',back:'<path d="M20 12H4m6-6-6 6 6 6"/>'
+}
+const icon=(n,c='')=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="ic '+c+'" aria-hidden="true">'+icons[n]+'</svg>'
+const marks={
+'Claude':['#d86b48',Array.from({length:14},(_,i)=>'<path d="M20 20 L'+(18+i%4)+' '+(3+i%3*1.7)+' L22 20Z" fill="white" transform="rotate('+i*360/14+' 20 20)"/>').join('')],
+'ChatGPT':['#17191f','<g stroke="white" fill="none" stroke-width="1.8" stroke-linejoin="round">'+Array.from({length:6},(_,i)=>'<path transform="rotate('+i*60+' 20 20)" d="M15.4 22.65V11.8a7.1 7.1 0 0 1 12.8 1.4L20 17.9"/>').join('')+'</g>'],
+'Cursor':['#eff0f4','<path fill="#11131a" d="m20 3 15 8v18l-15 8-15-8V11Z"/><path fill="#fff" d="M20 5 7 12l13 8 13-8Z"/><path fill="#96989f" d="m20 20 13-8v16l-6 3Z"/><path fill="#eee" d="M20 20 7 12v16l6 3Z"/>'],
+'Gemini':['#f1f4ff','<defs><linearGradient id="gem" x2="1" y2="1"><stop stop-color="#e14e59"/><stop offset=".45" stop-color="#9d62e9"/><stop offset=".8" stop-color="#3784fa"/></linearGradient></defs><path fill="url(#gem)" d="M20 2Q22 18 38 20Q22 22 20 38Q18 22 2 20Q18 18 20 2"/>'],
+'토스':['#edf4ff','<circle cx="21" cy="21" r="12" fill="#1e6fff"/><ellipse cx="20" cy="20" rx="17" ry="6.5" transform="rotate(-35 20 20)" fill="#488fff"/><path d="M10 24A12 12 0 0 1 31 14Q13 14 10 24" fill="#1365f3"/>'],
+'카카오뱅크':['#ffe327','<path d="M14 9v22m13-21L16 20l11 10" fill="none" stroke="#2b231d" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>'],
+'쿠팡':['#f4f5f8','<path d="m20 5 14 7v16l-14 8-14-8V12Z" fill="#b57c4b"/><path d="m20 5 14 7-14 8-14-8" fill="#e3b484"/><path d="M6 12v16l14 8V20" fill="#ce945e"/><path d="m12 9 14 8v7l4-2v-7L16 7" fill="#f2d2aa"/>'],
+'네이버':['#09c75b','<path fill="white" d="M10 10h7l7 10V10h7v20h-7l-7-10v10h-7Z"/>'],
+'현대카드':['#18191d','<path d="M11 10h6v8h6v-8h6v20h-6v-8h-6v8h-6Z" fill="white"/>'],
+'Slack':['#f5f6fa','<g>'+['#36c5f0','#2eb67d','#ecb22e','#e01e5a'].map((c,i)=>'<g transform="rotate('+i*90+' 20 20)" fill="'+c+'"><rect x="4" y="12" width="15" height="7" rx="3.5"/><circle cx="15.5" cy="7.5" r="3.5"/></g>').join('')+'</g>']
+}
+const symbol=n=>{const a=marks[n];return a?'<span class="symbol" aria-hidden="true"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="'+a[0]+'"/>'+a[1]+'</svg></span>':'<span class="symbol tile">'+icon('apps')+'</span>'}
+Object.assign(icons,{
+wand:'<path d="M3 21 16 8l-3-3L0 18ZM9 9l3 3M19 2v5M16.5 4.5h5M18 13v7m-3.5-3.5h7M6 2v4M4 4h4"/>',
+code:'<path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/>',
+db:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/>',
+trash:'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',
+cursor:'<path d="M4 3 20 11 13 13 11 20Z M14 14l6 6"/>',
+tick:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+edit:'<path d="m4 15 12-12 5 5-12 12-6 1Zm9-9 5 5"/>',
+web:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.1M3 12h.1M3 18h.1"/>'
+})
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
+const lit=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replaceAll('\n','\\n')
+const copy=o=>JSON.parse(JSON.stringify(o)), all=s=>[...root.querySelectorAll(s)]
+const colors=['purple','blue','green','orange','red']
+const tone=i=>`style="--t:var(--${colors[i%5]})"`
+const ball=i=>`<i class="ball" ${tone(i)}></i>`
+const btn=(act,label,cl='ctrl',attr='')=>`<button type="button" class="${cl}" data-act="${act}" ${attr}>${label}</button>`
+const select=(id,rows,val,attr='')=>`<select id="${id}" ${attr}>${rows.map(([k,v])=>`<option value="${esc(k)}" ${String(k)===String(val)?'selected':''}>${esc(v)}</option>`).join('')}</select>`
+const sw=(act,on,label)=>btn(act,'','switch',`role="switch" aria-checked="${on}" aria-label="${esc(label)}"`)
+const appLabel=name=>`<span class="flex">${symbol(name)}<strong class="item-name">${esc(name)}</strong></span>`
+const choices=['오류 기록 후 건너뛰기','원본 보관 후 검토 대기','기록 없이 무시']
+const explain=['실패한 알림은 오류 기록에 남기고 다음 알림을 처리합니다.','원본을 보관하고 사용자가 다시 처리할 때까지 기다립니다.','오류 기록을 남기지 않고 다음 알림을 처리합니다.']
+const d1='12월 24일 14:32',d2='12월 22일 09:15',d3='12월 19일 18:07'
+function group(label,template,items){
+ const parts=template.split('~')
+ return {label,parts,items,strings:items.map(row=>parts.map((v,i)=>v+(row[i]??'')).join(''))}
+}
+const historySamples={
+ '토스':[
+ group('카드 결제','~에서 ~원 결제했어요.\n~ · 토스뱅크 체크카드',[['모노커피','12,500',d1],['오후서점','23,000',d2],['한강 편의점','4,800',d3],['우드키친','32,900','12월 18일 12:40']]),
+ group('계좌 입금','~님이 ~원을 보냈어요.\n~ · 토스뱅크 통장',[['김민수','30,000',d1],['정하늘','8,000',d2],['윤봄','120,000',d3]]),
+ group('결제 취소','~에서 ~원 결제가 취소됐어요.\n~ · 토스뱅크 체크카드',[['서교문구','8,000',d1],['여행상점','56,000',d2]])],
+ '현대카드':[
+ group('카드 승인','[현대카드] ~ 일시불 ~원 승인\n~',[['선데이마켓','31,700',d1],['창천서점','13,000',d2],['모노커피','8,500',d3]]),
+ group('승인 취소','승인 취소 · ~ / ~원 / ~',[['북스테이','32,000',d1],['그린마켓','7,800',d2]])],
+ '카카오뱅크':[
+ group('이체 입금','입금자 ~ · ~원 입금\n~',[['김가을','35,000',d1],['송유진','68,000',d2]]),
+ group('체크카드 결제','[체크카드] ~ ~원 결제\n~',[['달빛식당','19,000',d1],['시티버스','1,500',d2]])],
+ '쿠팡':[group('배송 완료','~ 상품 배송 완료\n받은 장소 ~ · ~',[['주방 세제','현관 앞',d1],['원두 500g','경비실',d2]]),group('배송 출발','~ 상품 배송 출발\n도착 예정 ~ · ~',[['블루투스 마우스','오후 5시',d1],['양말 세트','오전 11시',d2]])]
+}
+let next=100
+const field=(id,name,req=true,def='')=>({id,name,req,def})
+let datasets=[
+{id:1,name:'결제 내역',fields:[field(1,'가맹점'),field(2,'결제 금액'),field(3,'결제 일시',false),field(4,'통화',false,'KRW')]},
+{id:2,name:'입금 내역',fields:[field(5,'입금자'),field(6,'입금액'),field(7,'입금 일시',false)]},
+{id:3,name:'배송 현황',fields:[field(8,'상품명'),field(9,'장소'),field(10,'알림 일시',false)]}]
+let platforms=[
+{id:10,data:1,name:'개인 가계부',type:0,url:'https://ledger.example.com/payments',method:'POST',active:true},
+{id:11,data:1,name:'결제 내역 조회',type:1,tool:'get_payments',client:'Claude',active:true},
+{id:12,data:3,name:'배송 알림',type:0,url:'https://notify.example.com/delivery',method:'POST',active:true},
+{id:13,data:2,name:'입금 내역 조회',type:1,tool:'list_deposits',client:'ChatGPT',active:true}]
+const ds=id=>datasets.find(v=>v.id===id), attached=id=>platforms.filter(p=>p.data===id)
+const current=()=>ds(draft.data), groupOf=d=>historySamples[d.app][d.g], sample=d=>groupOf(d).strings[d.example]
+function fresh(app='토스',data=1,g=0){return {app,data,g,example:0,mode:0,rules:{},edits:{},failure:0,active:true}}
+function suggested(app,id,g=0){
+ const d=fresh(app,id,g),f=ds(id).fields
+ let pos=0
+ groupOf(d).items[0].forEach((val,i)=>{
+ const a=sample(d).indexOf(val,pos)
+ d.rules[f[i].id]=infer(d,a,a+val.length)
+ pos=a+val.length
+ })
+ return d
+}
+function infer(d,start,end){
+ const gr=groupOf(d),row=gr.items[d.example],str=sample(d)
+ let pos=0,pattern='',inside=false
+ const selection=str.slice(start,end)
+ const token=/^[0-9,]+$/.test(selection)?'[0-9,]+':/^[0-9월일시분 :]+$/.test(selection)?'[0-9월일시분 :]+':'.+?'
+ for(let i=0;i<gr.parts.length;i++){
+ const piece=gr.parts[i]
+ pos+=piece.length
+ pattern+=lit(piece)
+ if(i===row.length)break
+ const last=pos+row[i].length
+ if(start>=pos&&end<=last){
+ inside=true
+ pattern+=lit(str.slice(pos,start))+'('+token+')'+lit(str.slice(end,last))
+ }else pattern+='.+?'
+ pos=last
+ }
+ if(inside){
+ const variable=row.findIndex((v,i)=>v===selection)
+ if(variable>=0&&str.indexOf(selection)===start){
+ const left=gr.parts[variable],right=gr.parts[variable+1]
+ return (variable===0?'^':'')+lit(left)+'('+token+')'+lit(right)+(variable===row.length-1?'$':'')
+ }
+ return '^'+pattern+'$'
+ }
+ const lead=str.slice(Math.max(0,start-9),start),tail=str.slice(end,end+9)
+ return (start?lit(lead):'^')+'('+(token==='.+?'?'[\\s\\S]+?':token)+')'+(tail?lit(tail):'$')
+}
+let draft=suggested('토스',1),page=0,sticky='',saved=[
+ {...suggested('현대카드',1),id:14},
+ {...suggested('카카오뱅크',2),id:15},
+ {...suggested('쿠팡',3),id:16,active:false}]
+let activeRange=null,editingData=null,editP=null,autoPreview=null
+delete draft.rules[3]
+const modeText=['자동생성','정규식 입력']
+const ruleFor=(d,f)=>d.mode===1&&Object.hasOwn(d.edits,f.id)?d.edits[f.id]:d.rules[f.id]||''
+const apps=Object.keys(historySamples)
+const options=()=>datasets.map(d=>[d.id,d.name])
+const sec=()=>current().fields
+function segment(names,index,key,ics=[]){return `<div class="segment">${names.map((v,i)=>btn(key+':'+i,(ics[i]?icon(ics[i]):'')+v,'',`aria-pressed="${i===index}"`)).join('')}</div>`}
+function status(text,ok){return `<span class="success ${ok?'':'bad'}">${icon(ok?'tick':'error')}${esc(text)}</span>`}
+function modalBox(name,body){
+ hidePop()
+ modal.innerHTML=`<div class="between"><h2 id="modalTitle">${esc(name)}</h2>${btn('close',icon('close'),'close','aria-label="닫기"')}</div><div class="sheet">${body}</div>`
+ if(!modal.open)modal.showModal()
+}
+function footer(save,label,more=''){return `<div class="warn" role="alert" id="formError"></div><div class="foot">${more}${btn('close','취소')}${btn(save,label,'ctrl primary')}</div>`}
+function issue(msg){$('#formError').textContent=msg}
+function platIcon(p){return `<span class="symbol" style="--t:var(--${p.type?'purple':'blue'})">${icon(p.type?'tool':'web')}</span>`}
+function platformEntry(p){return btn('platform:'+p.id,`${platIcon(p)}<span class="bodytxt"><span class="name">${esc(p.name)}</span><span class="meta">${p.type?'MCP · '+esc(p.client):'HTTP · '+p.method}${p.active?'':' · 중지됨'}</span></span>${icon('go')}`,'plat')}
+function nav(){
+ $('nav').innerHTML=['처리로직','데이터','플랫폼'].map((v,i)=>btn('page:'+(i+1),v,'',(i===0&&page<=1||i===page-1)?'aria-current="page"':'')).join('')
+ $('.system').innerHTML=`<span class="dev">${icon('phone')} iPhone 16 Pro<span>· 예시 데이터</span></span>`
+ $('.word').dataset.act='page:1'
+}
+function redraw(reset=false){
+ stopRun();hidePop();nav()
+ if(page)management();else editor()
+ if(reset)window.scrollTo(0,0)
+}
+function editor(){
+ const a=draft.app,d=current(),gr=groupOf(draft)
+ work.innerHTML=`<div class="headline"><div class="titler"><h1>처리로직 ${draft.id?'수정':'등록'}</h1>${segment(modeText,draft.mode,'mode',['wand','code'])}</div>
+ <div class="actions">${btn('page:1',icon('list')+'목록')}${btn('save',draft.id?'변경 저장':'등록하기','ctrl primary')}</div></div>
+ <div class="studio">
+ <div class="rail mainrail"><section class="panel"><div class="pad section pairing">
+ <div><label class="lab" for="appChoice">수집 앱</label><div class="selectbox">${symbol(a)}${select('appChoice',apps.map(x=>[x,x]),a)}</div></div>
+ ${icon('arrow','arrow')}
+ <div><div class="lab"><label for="dataChoice">데이터</label>${btn('data:0',icon('plus')+'데이터 추가','link purple')}</div><div class="selectbox">${icon('db')}${select('dataChoice',options(),d.id)}</div></div>
+ </div>
+ <div class="section pad">
+ <div class="between"><h2>알림 유형</h2><span class="hint">유사한 문구별로 묶은 알림</span></div>
+ <div class="groups">${historySamples[a].map((g,i)=>btn('group:'+i,esc(g.label)+`<span>${g.strings.length}건</span>`,'kind',`aria-pressed="${draft.g===i}"`)).join('')}</div>
+ <div class="samplehead between"><h2>${draft.mode?'알림 원문':'추출할 문구 선택'}</h2>
+ <div class="pager">${btn('prev',icon('go','previous'),'minib','aria-label="이전 알림"')}${draft.example+1} / ${gr.strings.length}${btn('next',icon('go'),'minib','aria-label="다음 알림"')}</div></div>
+ <div class="notice"><div class="between">${appLabel(a)}<span class="tiny">${esc(gr.items[draft.example].at(-1))}</span></div>
+ <div id="message" class="note" aria-label="선택할 알림 원문">${esc(sample(draft))}</div></div>
+ ${draft.mode?manual():`<p class="intro hint">${icon('cursor')}알림에서 원하는 부분을 드래그한 뒤 저장할 필드를 선택하세요.</p><div class="tokens" id="tokens"></div>`}
+ <div id="regError" role="alert" class="warn"></div>
+ </div></section>
+ <section class="panel pad"><div class="failrow"><div><h2>실패 시 동작</h2><p class="hint" style="margin-top:5px">필수 필드를 채울 수 없을 때 적용합니다.</p></div>
+ ${select('failChoice',choices.map((v,i)=>[i,v]),draft.failure,'aria-label="실패 시 동작"')}</div></section>
+ </div>
+ <aside class="rail"><section class="panel pad">
+ <div class="between"><h2>데이터 미리보기</h2>${btn('data:'+d.id,icon('edit')+'필드 편집','link purple')}</div>
+ <div style="margin-top:13px" class="between"><strong class="break">${esc(d.name)}</strong><div id="state"></div></div>
+ <div id="preview" aria-live="polite"></div>
+ ${btn('test',icon('play')+'다른 알림으로 테스트','ctrl wide')}
+ </section>
+ <section class="panel pad"><div class="between"><h2>연결 플랫폼</h2>${btn('platform:0',icon('plus')+'연결 추가','link purple')}</div>
+ <p class="hint break" style="margin:6px 0">‘${esc(d.name)}’ 데이터를 만드는 모든 처리로직에 적용됩니다.</p>
+ <div class="platlist">${attached(d.id).map(platformEntry).join('')||'<p class="inspect">연결된 플랫폼이 없습니다.</p>'}</div></section>
+ </aside></div>`
+ $('#appChoice').onchange=e=>switchTarget(e.target.value,draft.data,0)
+ $('#dataChoice').onchange=e=>switchTarget(draft.app,+e.target.value,draft.g)
+ $('#failChoice').onchange=e=>{draft.failure=+e.target.value;if(autoPreview)result(autoPreview)}
+ all('.json input').forEach(el=>{el.oninput=()=>{draft.edits[el.dataset.field]=decodeRx(el.value);refresh()};el.onblur=()=>el.value=encodeRx(ruleFor(draft,sec().find(f=>f.id===+el.dataset.field)))})
+ refresh()
+}
+const mappings=new WeakMap()
+function switchTarget(app,data,g){
+ const store=mappings.get(draft)||new Map()
+ store.set([draft.app,draft.data,draft.g].join('/'),{rules:draft.rules,edits:draft.edits,example:draft.example})
+ mappings.set(draft,store)
+ Object.assign(draft,{app,data,g},store.get([app,data,g].join('/'))||{rules:{},edits:{},example:0})
+ redraw()
+}
+
+const encodeRx=v=>JSON.stringify(v).slice(1,-1)
+function decodeRx(v){try{return JSON.parse('"'+v+'"')}catch{return v}}
+function manual(){
+ return `<div class="between samplehead"><h2>필드별 정규식</h2>${btn('revert','자동생성 값으로 복원','link purple')}</div>
+ <p class="hint">필드명은 고정됩니다. 값에 정규식을 입력하면 첫 번째 괄호 안의 값이나 일치한 문구 전체를 추출합니다.</p>
+ <div class="code" aria-label="JSON 필드별 정규식"><span>{</span>${sec().map((f,i)=>`<div class="json"><label for="rg${f.id}">${esc(JSON.stringify(f.name))}:</label><span class="literal">"<input spellcheck="false" autocomplete="off" data-field="${f.id}" id="rg${f.id}" value="${esc(encodeRx(ruleFor(draft,f)))}" placeholder="${f.def?'기본값 사용':'정규식 입력'}">"</span><span>${i===sec().length-1?'':','}</span></div>`).join('')}<span>}</span></div>
+ <p class="hint" style="margin-top:9px">JSON 표기에서 숫자는 <code>[0-9]</code> 또는 <code>\\\\d</code>로 입력하세요.</p>`
+}
+function management(){
+ const names=['','처리로직','데이터','플랫폼']
+ const actions=['','new','data:0','platform:0']
+ let content=''
+ if(page===1){
+ content=`<div class="listing"><span>수집 앱</span><span>데이터</span><span>알림 유형</span><span>실패 시 동작</span><span>작동 상태</span><span>관리</span><span class="joined">연결 플랫폼</span></div>`+saved.map(r=>`<div class="listing">${appLabel(r.app)}${btn('data:'+r.data,esc(ds(r.data).name),'link purple')}<span>${groupOf(r).label}<small class="meta">${modeText[r.mode]}</small></span><span>${choices[r.failure]}</span><div class="flex">${sw('active:'+r.id,r.active,r.app+' '+groupOf(r).label+' 작동')}<small>${r.active?'작동':'중지'}</small></div>${btn('edit:'+r.id,'수정')}<span class="joined">${attached(r.data).filter(p=>p.active).map(p=>`<span class="meta">${esc(p.name)}</span>`).join('')||'없음'}</span></div>`).join('')
+ }else if(page===2){
+ content=datasets.map(d=>{
+ const sources=[...new Set(saved.filter(r=>r.data===d.id).map(r=>r.app))]
+ return `<div class="listentry"><div class="bodytxt"><h2>${esc(d.name)}</h2><div class="tokens">${d.fields.map((f,i)=>`<span class="fieldchip" ${tone(i)}>${esc(f.name)}${f.req?' *':''}</span>`).join('')}</div><p class="hint" style="margin-top:12px">${sources.length?sources.join(' · '):'연결된 앱 없음'} → ${attached(d.id).map(p=>esc(p.name)).join(' · ')||'연결된 플랫폼 없음'}</p></div><div class="actions">${btn('new:'+d.id,'처리로직 추가')}${btn('data:'+d.id,'편집')}</div></div>`}).join('')
+ }else content=platforms.map(p=>`<div class="listentry"><div class="flex">${platIcon(p)}<span class="bodytxt"><strong>${esc(p.name)}</strong><span class="meta">${esc(ds(p.data).name)} · ${p.type?'MCP · '+esc(p.tool)+' · '+esc(p.client):'HTTP · '+p.method+' · '+esc(p.url)}</span></span></div><div class="actions">${sw('enable:'+p.id,p.active,p.name+' 사용')}${btn('platform:'+p.id,'편집')}</div></div>`).join('')
+ work.innerHTML=`<div class="headline"><h1>${names[page]} 관리</h1><div class="actions">${btn('resume','작성 화면')}${btn(actions[page],icon('plus')+(page===1?'새 등록':page===2?'추가':'연결'),'ctrl primary')}</div></div>${sticky?`<div class="srmsg" role="status">${esc(sticky)}</div>`:''}<div class="panel rowlist">${content||'<p class="plain">등록된 항목이 없습니다.</p>'}</div>`
+ sticky=''
+}
+
+
+function parseTask({fields,strings,patterns}){
+ return strings.map(str=>fields.map((f,i)=>{
+  const pattern=patterns[i]
+  let value='',start=-1,end=-1,error=false
+  try{
+   if(pattern){
+    const m=new RegExp(pattern,'d').exec(str)
+    if(m){
+     const j=m.length>1?1:0
+     value=m[j]||''
+     if(m.indices[j])[start,end]=m.indices[j]
+    }
+   }
+  }catch{error=true}
+  return {id:f.id,value:value||f.def,start,end,error,defaulted:!value&&!!f.def,missing:!value&&!f.def&&f.req}
+ }))
+}
+let job=null,timer=null
+function stopRun(){if(job)job.terminate();job=null;clearTimeout(timer)}
+function evaluate(strings,done){
+ stopRun()
+ const data={fields:sec(),strings,patterns:sec().map(f=>ruleFor(draft,f))}
+ if(!draft.mode){done(parseTask(data));return}
+ const url=URL.createObjectURL(new Blob(['self.onmessage=e=>postMessage(('+parseTask.toString()+')(e.data))'],{type:'text/javascript'}))
+ const w=new Worker(url)
+ URL.revokeObjectURL(url)
+ job=w
+ function finish(v){if(job!==w)return;stopRun();done(v)}
+ w.onmessage=e=>finish(e.data)
+ const abort=()=>finish(strings.map(()=>sec().map(f=>({id:f.id,error:true,value:'',start:-1,end:-1}))))
+ w.onerror=abort
+ timer=setTimeout(abort,600)
+ w.postMessage(data)
+}
+function refresh(){
+ autoPreview=null
+ if($('#state'))$('#state').textContent='확인 중'
+ evaluate([sample(draft)],([out])=>{
+ autoPreview=out
+ result(out)
+ if(!draft.mode)paint(out)
+ })
+}
+const passed=out=>out.every(r=>!r.error&&!r.missing)
+function result(out){
+ const ok=passed(out),bad=out.findIndex(x=>x.error)
+ $('#state').innerHTML=status(ok?'추출 성공':bad>=0?'수식 확인':'필수값 누락',ok)
+ $('#preview').innerHTML=`<div class="previewWrap">${out.map((r,i)=>`<div class="preview"><div class="flex">${ball(i)}<span>${esc(sec()[i].name)}</span>${sec()[i].req?'<span class="req">필수</span>':''}</div><div>${r.error?'<span class="bad">수식 오류</span>':r.value?esc(r.value):r.missing?'<span class="bad">값 없음</span>':'<span class="dim">미지정</span>'}${r.defaulted?' <span class="tiny">기본값</span>':''}</div></div>`).join('')}</div>${!ok?`<p class="inspect" style="margin-bottom:12px">${bad>=0?'정규식을 수정한 뒤 다시 확인하세요.':explain[draft.failure]}</p>`:''}`
+ all('.json input').forEach((el,i)=>el.setAttribute('aria-invalid',out[i].error))
+ $('#regError').textContent=bad<0?'':sec()[bad].name+' 정규식이 올바르지 않거나 실행 시간을 초과했습니다.'
+}
+function paint(out){
+ const str=sample(draft)
+ const spans=out.map((r,i)=>({...r,i})).filter(r=>r.start>=0&&r.end>r.start).sort((a,b)=>a.start-b.start)
+ let pos=0,markup=''
+ for(const r of spans){
+ if(r.start<pos)continue
+ markup+=esc(str.slice(pos,r.start))+`<mark data-mark="${r.id}" ${tone(r.i)}>${esc(str.slice(r.start,r.end))}</mark>`
+ pos=r.end
+ }
+ $('#message').innerHTML=markup+esc(str.slice(pos))
+ $('#tokens').innerHTML=sec().map((f,i)=>draft.rules[f.id]?`<span class="fieldchip" ${tone(i)}>${ball(i)}${esc(f.name)}${btn('unmap:'+f.id,icon('close'),'','aria-label="'+esc(f.name)+' 연결 해제"')}</span>`:'').join('')+btn('choose',icon('plus')+'문구 선택','link purple')
+}
+function hidePop(){root.querySelector('.pop')?.remove();activeRange=null}
+function pop(start,end,rect){
+ if(page||draft.mode||modal.open||start===end)return
+ const str=sample(draft)
+ if(start<0||end>str.length)return
+ hidePop()
+ activeRange={start,end}
+ const div=document.createElement('div')
+ div.className='pop';div.setAttribute('role','group');div.setAttribute('aria-label','선택 문구에 연결할 필드')
+ div.innerHTML=`<p>“${esc(str.slice(start,end))}” 연결</p>`+sec().map((f,i)=>btn('map:'+f.id,ball(i)+esc(f.name)+`<span class="tiny">${draft.rules[f.id]?'변경':f.req?'필수':''}</span>`,'item')).join('')
+ root.append(div)
+ const w=div.offsetWidth,h=div.offsetHeight
+ div.style.left=Math.min(innerWidth-w-10,Math.max(10,rect.left))+'px'
+ div.style.top=(rect.bottom+h+10<innerHeight?rect.bottom+7:Math.max(8,rect.top-h-7))+'px'
+}
+function selected(){
+ if(page||draft.mode||modal.open||!$('#message'))return
+ const sel=window.getSelection()
+ if(!sel.rangeCount||sel.isCollapsed)return
+ const r=sel.getRangeAt(0),el=$('#message')
+ if(!el.contains(r.commonAncestorContainer)||!r.toString().trim())return
+ const begin=document.createRange();begin.selectNodeContents(el);begin.setEnd(r.startContainer,r.startOffset)
+ const rect=Array.from(r.getClientRects()).at(-1)||r.getBoundingClientRect()
+ pop(begin.toString().length,begin.toString().length+r.toString().length,rect)
+}
+let waitSelect
+document.addEventListener('selectionchange',()=>{
+ clearTimeout(waitSelect)
+ if(!window.getSelection().isCollapsed&&!$('.pop'))waitSelect=setTimeout(selected,230)
+})
+document.addEventListener('pointerdown',e=>{
+ root.classList.remove('keys')
+ if(!e.target.closest('.pop'))hidePop()
+})
+document.addEventListener('pointerup',e=>{if(e.target.closest('#message'))setTimeout(selected,5)})
+document.addEventListener('keydown',e=>{root.classList.add('keys');if(e.key==='Escape'){hidePop();window.getSelection().removeAllRanges()}})
+window.addEventListener('resize',hidePop)
+window.addEventListener('scroll',hidePop)
+function applyField(id){
+ if(!activeRange)return
+ const {start,end}=activeRange
+ const conflicts=(autoPreview||[]).filter(r=>r.id!==id&&r.start<end&&r.end>start)
+ if(conflicts.length){
+ const item=$('.pop p')
+ item.textContent='이미 연결된 문구를 먼저 해제하세요.'
+ item.classList.add('bad')
+ return
+ }
+ draft.rules[id]=infer(draft,start,end)
+ delete draft.edits[id]
+ window.getSelection().removeAllRanges()
+ hidePop();refresh()
+}
+function chooseText(){
+ modalBox('문구로 선택',`<div class="box" style="white-space:pre-wrap">${esc(sample(draft))}</div><label>추출할 문구<input id="chosenText" placeholder="원문과 똑같이 입력하세요"></label><label>저장할 필드${select('chosenField',sec().map(f=>[f.id,f.name]),sec().find(f=>!draft.rules[f.id])?.id)}</label>${footer('assign','연결하기')}`)
+}
+function assign(){
+ const text=$('#chosenText').value,idx=sample(draft).indexOf(text),id=+$('#chosenField').value
+ if(!text||idx<0)return issue('알림에 있는 문구를 입력하세요.')
+ if(autoPreview.some(r=>r.id!==id&&r.start<idx+text.length&&r.end>idx))return issue('선택한 영역을 다른 필드가 사용 중입니다. 먼저 해제하세요.')
+ modal.close();activeRange={start:idx,end:idx+text.length};applyField(id)
+}
+function schemaDialog(id){
+ editingData=id?copy(ds(id)):{id:next++,name:'',fields:[field(next++,'')]}
+ modalBox(id?'데이터 편집':'데이터 추가',`<label>데이터 이름<input id="schemaName" maxlength="42" placeholder="예시 · 결제 내역" value="${esc(editingData.name)}"></label>
+ <div class="fields"><div class="schema hint"><span>필드명</span><span>기본값</span><span>필수</span><span></span></div>
+ <div id="fields" class="fields"></div>${btn('addfield',icon('plus')+'필드 추가','link purple','style="justify-self:start"')}</div>
+ <p class="hint">${id?'이 데이터를 쓰는 처리로직과 플랫폼에도 변경 사항이 적용됩니다. ':''}추출한 값이 없으면 기본값을 사용합니다. 필수 필드에 둘 다 없으면 실패로 처리합니다.</p>
+ ${footer('saveData',id?'변경 저장':page===0?'추가하고 선택':'추가하기')}`)
+ drawFields()
+}
+function drawFields(){
+ const list=editingData.fields
+ $('#fields').innerHTML=list.map((f,i)=>`<div class="schema"><input data-name="${i}" aria-label="필드명 ${i+1}" maxlength="34" value="${esc(f.name)}" placeholder="필드명"><input data-def="${i}" aria-label="기본값 ${i+1}" maxlength="120" value="${esc(f.def)}" placeholder="없음"><input type="checkbox" aria-label="필수 ${i+1}" data-req="${i}" ${f.req?'checked':''}>${btn('delField:'+i,icon('trash'),'minib',`aria-label="필드 ${i+1} 삭제" ${list.length===1?'disabled':''}`)}</div>`).join('')
+ $('#fields').oninput=e=>{
+ let el=e.target
+ for(const key of ['name','def','req'])if(key in el.dataset)list[el.dataset[key]][key]=key==='req'?el.checked:el.value
+ }
+}
+function saveData(){
+ const d=editingData
+ d.name=$('#schemaName').value.trim()
+ if(!d.name||datasets.some(x=>x.id!==d.id&&x.name===d.name))return issue('다른 데이터와 구별되는 이름을 입력하세요.')
+ d.fields.forEach(f=>f.name=f.name.trim())
+ if(!d.fields.length||d.fields.some(f=>!f.name)||new Set(d.fields.map(f=>f.name)).size!==d.fields.length)return issue('빈칸이나 중복이 없도록 필드명을 입력하세요.')
+ const old=ds(d.id)
+ if(old)Object.assign(old,d)
+ else {datasets.push(d);if(!page){switchTarget(draft.app,d.id,draft.g)}}
+ modal.close();redraw()
+}
+function platformDialog(id){
+ editP=id?copy(platforms.find(p=>p.id===id)):{id:next++,data:draft.data,name:'',type:0,method:'POST',url:'',client:'Claude',tool:'',active:true}
+ drawPlatform()
+}
+function drawPlatform(){
+ const p=editP,existing=platforms.some(x=>x.id===p.id)
+ modalBox(existing?'플랫폼 편집':'플랫폼 연결',`${segment(['HTTP 요청','MCP 도구'],p.type,'ptype',['web','tool'])}
+ <label>제공할 데이터${select('pData',options(),p.data,!page?'disabled':'')}</label>
+ <label>플랫폼 이름<input id="pName" maxlength="48" value="${esc(p.name)}" placeholder="${p.type?'결제 내역 조회':'개인 가계부'}"></label>
+ ${p.type?`<label>이용 서비스${select('pClient',['Claude','ChatGPT','Cursor','Gemini'].map(v=>[v,v]),p.client)}</label><label>조회 도구 이름<input id="pTool" maxlength="64" placeholder="get_payments" value="${esc(p.tool)}"></label>`:`<label>전송 방식${select('pMethod',['POST','PUT','PATCH'].map(v=>[v,v]),p.method)}</label><label>요청 주소<input id="pUrl" type="url" placeholder="https://example.com/payments" value="${esc(p.url)}"></label>`}
+ <div><h3>${p.type?'조회 가능한 필드':'전송할 필드'}</h3><div class="tokens" id="pFields"></div></div>
+ <div class="between"><span>플랫폼 사용</span>${sw('pActive',p.active,'플랫폼 사용')}</div>
+ <p class="hint">${p.type?'인공지능이 요청할 때 저장된 데이터를 조회합니다.':'데이터가 생성될 때마다 선택한 주소로 모든 필드를 전송합니다.'} 시안에서는 실제 연결이나 요청이 발생하지 않습니다.</p>
+ ${footer('saveP',existing?'변경 저장':'연결하기',existing?btn('removeP','연결 해제','link bad left'):'')}`)
+ function fields(){
+ p.data=+$('#pData').value
+ $('#pFields').innerHTML=ds(p.data).fields.map((f,i)=>`<span class="fieldchip" ${tone(i)}>${esc(f.name)}</span>`).join('')
+ }
+ $('#pData').onchange=fields;fields()
+}
+function readPlatform(){
+ editP.name=$('#pName').value.trim()
+ if(editP.type){editP.tool=$('#pTool').value.trim();editP.client=$('#pClient').value}
+ else{editP.method=$('#pMethod').value;editP.url=$('#pUrl').value.trim()}
+}
+function savePlatform(){
+ readPlatform()
+ const p=editP
+ if(!p.name)return issue('플랫폼 이름을 입력하세요.')
+ if(p.type){
+ if(!/^[a-zA-Z0-9_.-]+$/.test(p.tool))return issue('도구 이름은 영문, 숫자, 마침표, 밑줄, 붙임표로 입력하세요.')
+ if(platforms.some(a=>a.id!==p.id&&a.type===1&&a.tool===p.tool&&a.client===p.client))return issue('해당 서비스에 같은 이름의 도구가 있습니다.')
+ }else{
+ try{const u=new URL(p.url);if(!['http:','https:'].includes(u.protocol))throw 0}catch{return issue('http 또는 https로 시작하는 요청 주소를 입력하세요.')}
+ }
+ const i=platforms.findIndex(a=>a.id===p.id)
+ if(i<0)platforms.push(p);else platforms[i]=p
+ modal.close();redraw()
+}
+function testDialog(){
+ modalBox('처리로직 테스트',`<label>테스트 알림<textarea class="testmsg" rows="3" id="testText" maxlength="1000">${esc(sample(draft))}</textarea></label>
+ <div class="between">${btn('batch','같은 유형 전체 테스트')}${btn('single','테스트 실행','ctrl primary')}</div>
+ <div class="testlist" id="out" aria-live="polite"></div>`)
+ runTest(true)
+}
+function runTest(batch){
+ const texts=batch?groupOf(draft).strings:[$('#testText').value]
+ $('#out').innerHTML='처리 중'
+ evaluate(texts,rows=>{
+ if(!$('#out'))return
+ $('#out').innerHTML=`<strong>${rows.length}건 중 ${rows.filter(passed).length}건 성공</strong>`+rows.map((out,i)=>`<div class="testItem"><div class="between">${status(passed(out)?'추출 성공':'추출 실패',passed(out))}<small>${i+1} / ${texts.length}</small></div><p>${esc(texts[i])}</p><div class="inspect">${out.map((v,n)=>esc(sec()[n].name)+' · '+(v.error?'정규식 오류':esc(v.value||'값 없음'))+(v.defaulted?' (기본값)':'')).join('<br>')}</div>${passed(out)?'':`<p class="bad">${explain[draft.failure]} 플랫폼에 제공하지 않습니다.</p>`}</div>`).join('')
+ })
+}
+function save(){
+ const r=autoPreview
+ if(!r)return
+ if(r.some(v=>v.error)){$('#regError').textContent='정규식 오류를 수정하세요.';return}
+ if(!r.some(v=>v.start>=0&&v.end>v.start)){$('#regError').textContent='선택한 알림에서 하나 이상의 값을 추출해 주세요.';return}
+ if(!passed(r)){$('#regError').textContent='필수 필드를 연결하거나 기본값을 지정하세요.';return}
+ if(!draft.id)draft.id=next++
+ const idx=saved.findIndex(v=>v.id===draft.id)
+ if(idx<0)saved.unshift(copy(draft));else saved[idx]=copy(draft)
+ sticky=draft.app+' · '+current().name+' 처리로직을 '+(idx<0?'등록':'수정')+'했습니다. 새로고침하면 초기 예시로 돌아갑니다.'
+ page=1;redraw(true)
+}
+root.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]')
+ if(!b)return
+ const [key,arg]=b.dataset.act.split(':'),i=+arg
+ switch(key){
+ case 'mode':draft.mode=i;redraw();break
+ case 'page':page=i;redraw(true);break
+ case 'resume':page=0;redraw(true);break
+ case 'new':draft=fresh('토스',i||1);page=0;redraw(true);break
+ case 'edit':draft=copy(saved.find(s=>s.id===i));page=0;redraw(true);break
+ case 'group':if(draft.g!==i){switchTarget(draft.app,draft.data,i)}break
+ case 'next':case 'prev':{const n=groupOf(draft).strings.length;draft.example=(draft.example+(key==='next'?1:-1)+n)%n;redraw();break}
+ case 'data':schemaDialog(i);break
+ case 'addfield':editingData.fields.push(field(next++,'',false));drawFields();all('[data-name]').at(-1).focus();break
+ case 'delField':if(editingData.fields.length>1)editingData.fields.splice(i,1);drawFields();break
+ case 'saveData':saveData();break
+ case 'platform':platformDialog(i);break
+ case 'ptype':readPlatform();editP.type=i;drawPlatform();break
+ case 'pActive':editP.active=!editP.active;b.setAttribute('aria-checked',editP.active);break
+ case 'saveP':savePlatform();break
+ case 'removeP':modalBox('연결 해제',`<div class="confirm break">‘${esc(editP.name)}’ 플랫폼을 ‘${esc(ds(editP.data).name)}’ 데이터에서 해제하시겠습니까?</div>${footer('confirmP','연결 해제')}`);break
+ case 'confirmP':platforms=platforms.filter(p=>p.id!==editP.id);modal.close();redraw();break
+ case 'close':modal.close();break
+ case 'save':save();break
+ case 'revert':draft.edits={};redraw();break
+ case 'map':applyField(i);break
+ case 'unmap':delete draft.rules[i];delete draft.edits[i];refresh();break
+ case 'choose':chooseText();break
+ case 'assign':assign();break
+ case 'test':testDialog();break
+ case 'single':case 'batch':runTest(key==='batch');break
+ case 'active':{const s=saved.find(s=>s.id===i);s.active=!s.active;if(draft.id===i)draft.active=s.active;redraw();break}
+ case 'enable':{const p=platforms.find(p=>p.id===i);p.active=!p.active;redraw();break}
+ }
+})
+modal.addEventListener('close',()=>{if(!page&&!autoPreview)refresh()})
+redraw()
+})()
+</script>
+</body>
+</html>
+
