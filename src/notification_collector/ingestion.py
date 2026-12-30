@@ -1,6 +1,7 @@
 import json
 import re
 from datetime import datetime
+from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -32,7 +33,7 @@ def parse(raw):
         raise ValueError
     if any(v is not None and not isinstance(v, str) for v in data.values()):
         raise ValueError
-    if not (data.get("delivery_id") or "").strip():
+    if "delivery_id" in data and not (data["delivery_id"] or "").strip():
         raise ValueError
     if not any((data.get(k) or "").strip() for k in CONTENT):
         raise ValueError
@@ -44,6 +45,8 @@ def parse(raw):
         ):
             raise ValueError
         datetime.fromisoformat(date)
+    if "delivery_id" not in data:
+        data["delivery_id"] = str(uuid4())
     payload = canonical(data)
     return data["delivery_id"], payload, len(payload.encode())
 
@@ -98,7 +101,9 @@ def store(path, token_digest, delivery_id, payload, size):
         )
     if status == "accepted":
         cleanup_after_write(path)
-    return JSONResponse({"status": status, "notification_id": nid}, code)
+    return JSONResponse(
+        {"status": status, "notification_id": nid, "delivery_id": delivery_id}, code
+    )
 
 
 def record_invalid(path, key):
