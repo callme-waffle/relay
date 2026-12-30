@@ -5,7 +5,7 @@
 <div class="split"><div><section>
 <h2 class="flex">{{ icon('apps') }}저장 정보</h2>
 <dl><dt>서버 저장 시각</dt><dd>{{ row.stored_at|timestamp }}</dd>
-<dt>기기</dt><dd>{{ row.name }} · #{{ row.device_id }}</dd>
+<dt>기기</dt><dd>{{ row.name }} · #{{ row.device_id }} <a href="/devices/{{ row.device_id }}/receipts">수신 로그</a></dd>
 <dt>원본 용량</dt><dd>{{ row.size }}바이트</dd></dl>
 </section>
 <section>

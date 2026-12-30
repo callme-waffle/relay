@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}{{ device.name }} · 수신 로그{% endblock %}
+{% block body %}
+<div class="row heading">
+<h1>수신 로그</h1>
+<div class="flex"><a class="ctrl" href="/devices">{{ icon('back') }}기기 관리</a>
+<a class="ctrl" href="?errors={{ errors|int }}">새로고침</a></div>
+</div>
+<section>
+<div class="row">
+<h2 class="flex"><span class="tile">{{ icon('phone') }}</span>{{ device.name }} · #{{ device.id }}</h2>
+{% if device.revoked_at %}<span class="badge off">폐기됨</span>{% endif %}
+</div>
+<div class="row">
+<p class="sub">최근 30일 · 서버 수신 시각순 · 협정 세계시</p>
+<div class="segment" role="group" aria-label="수신 결과">
+<a href="?errors=0"{% if not errors %} aria-current="true"{% endif %}>전체 {{ total }}건</a>
+<a href="?errors=1"{% if errors %} aria-current="true"{% endif %}>오류 {{ failed }}건</a>
+</div>
+</div>
+{% for item in items %}
+<div class="entry">
+<div class="row">
+<div class="flex">
+<span class="badge {{ 'danger' if item.code and item.code >= 400 else 'off' if item.code != 201 }}">
+{{ labels[item.code] }}{% if item.code %} · {{ item.code }}{% endif %}</span>
+<time>{{ item.received_at|timestamp }}</time>
+</div>
+{% if item.original %}
+<a href="/notifications/{{ item.original }}" class="flex">{{ (item.app or '앱 이름 없음')|truncate(48) }} · {{ '기존 원본' if item.code==409 else '원본' }} #{{ item.original }} {{ icon('go') }}</a>
+{% elif item.code in (none, 200, 201, 409, 410) %}
+<small>원본 삭제됨</small>
+{% else %}
+<small>{{ '요청 본문을 JSON 형식으로 보내세요.' if item.code==415 else '알림 항목과 전송 번호 형식을 확인하세요.' }}</small>
+{% endif %}
+</div>
+</div>
+{% else %}
+<p class="empty">{{ '표시할 수신 오류가 없습니다.' if errors else '아직 이 기기의 수신 기록이 없습니다.' }}</p>
+{% endfor %}
+{% if page>1 or more %}
+<div class="row">
+{% if page>1 %}<a class="ctrl" href="?errors={{ errors|int }}&amp;page={{ page-1 }}">← 이전</a>{% endif %}
+<small>{{ page }}쪽</small>
+{% if more %}<a class="ctrl" href="?errors={{ errors|int }}&amp;page={{ page+1 }}">다음 →</a>{% endif %}
+</div>
+{% endif %}
+</section>
+<p class="box sub">기기 인증을 통과한 요청만 기록합니다. ‘기존 원본’은 로그 기능 도입 전 저장된 알림입니다. 전송 번호 충돌 시에는 먼저 저장된 원본을 표시합니다.</p>
+{% endblock %}
