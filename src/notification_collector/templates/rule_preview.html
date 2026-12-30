@@ -1,5 +1,5 @@
 <section id="preview">
-<h2>3. 보관 원본으로 시험하기</h2>
+<h2 class="flex"><span class="tile">{{ icon('play') }}</span>데이터 미리보기</h2>
 <p class="muted">작성 중인 규칙을 한 번 실행합니다. 시험 결과를 저장하거나 외부로 보내지 않습니다.</p>
 {% if recent %}
 <label>최근 원본 30건<select name="recent_id">
@@ -14,9 +14,9 @@
 {% else %}<p>보관 중인 원본이 없습니다. 기기에서 시험 알림을 먼저 보내 주세요.</p>{% endif %}
 {% if result %}
 <hr>
-<h2>원본 #{{ target }} · {{ statuses[result.status] }}</h2>
+<div class="row"><h3>원본 #{{ target }}</h3><span class="badge {{ 'off' if result.status=='unmatched' else 'danger' if result.status!='success' }}">{{ statuses[result.status] }}</span></div>
 {% if result.status=='unmatched' %}<p>조건에 맞지 않아 추출과 실패 동작을 건너뛰었습니다.</p>
-{% elif result.status=='success' %}<dl>{% for k,v in result['values'].items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+{% elif result.status=='success' %}<dl class="box">{% for k,v in result['values'].items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
 {% else %}<p>{{ errors[result.error] }}</p>
 {% if result.action %}<small>지정한 실패 동작 · {{ actions[result.action] }}</small>{% endif %}
 {% endif %}

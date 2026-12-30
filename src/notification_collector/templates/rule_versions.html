@@ -1,11 +1,11 @@
 {% extends 'base.html' %}
 {% block title %}버전 이력 · 알림 보관함{% endblock %}
 {% block body %}
-<div class="row heading"><h1>버전 이력</h1><a href="/rules">규칙 목록</a></div>
+<div class="row heading"><h1>버전 이력</h1><a class="ctrl" href="/rules">규칙 목록</a></div>
 {% for item in items %}{% set r=item.rule %}
 <section>
-<div class="row"><h2>{{ r.name }} · 버전 {{ item.version }}</h2><time>{{ item.created_at|timestamp }}</time></div>
-<dl><dt>앱 / 발송지</dt><dd>{{ r.when.app or '모든 앱' }} / {{ r.when.sender or '모든 발송지' }}</dd>
+<div class="row"><h2>{{ r.name }} <span class="tag">버전 {{ item.version }}</span></h2><time>{{ item.created_at|timestamp }}</time></div>
+<dl class="box"><dt>앱 / 발송지</dt><dd>{{ r.when.app or '모든 앱' }} / {{ r.when.sender or '모든 발송지' }}</dd>
 <dt>{{ fields[r.when.field] }} 검사</dt><dd><code>{{ r.when.pattern }}</code></dd>
 <dt>{{ fields[r.extract.field] }} 추출</dt><dd><code>{{ r.extract.pattern }}</code></dd>
 <dt>필수 항목</dt><dd>{{ r.extract.required|join(', ') or '없음' }}</dd>

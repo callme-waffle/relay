@@ -6,12 +6,13 @@
 {% endfor %}</select></label>
 {% endmacro %}
 {% block body %}
-<div class="row heading"><h1>{{ '규칙 수정' if rid else '새 규칙' }}</h1><a href="/rules">규칙 목록</a></div>
-<form class="editor" method="post" action="/rules/save">{{ csrf() }}
+<div class="row heading"><h1>{{ '규칙 수정' if rid else '새 규칙' }}</h1><a class="ctrl" href="/rules">규칙 목록</a></div>
+<form class="editor split" method="post" action="/rules/save">{{ csrf() }}
 <input type="hidden" name="rid" value="{{ rid }}"><input type="hidden" name="revision" value="{{ revision }}">
-<section>
+<div><section>
+<h2 class="flex"><span class="tile">{{ icon('flow') }}</span>처리 흐름</h2>
 <label>규칙 이름<input name="name" required value="{{ rule.name }}"></label>
-<h2>1. 어떤 알림을 검사할까요?</h2>
+<h2>수집 앱과 알림 조건</h2>
 <div class="filters">
 <label>앱 이름<input name="app" value="{{ rule.when.app }}" placeholder="모든 앱"></label>
 <label>발송지<input name="sender" value="{{ rule.when.sender }}" placeholder="모든 발송지"></label>
@@ -21,7 +22,7 @@
 <label class="wide">조건 정규식<input name="pattern" required spellcheck="false" value="{{ rule.when.pattern }}" placeholder="예시  ^안내"></label></div>
 </section>
 <section>
-<h2>2. 어떤 값을 추출할까요?</h2>
+<h2 class="flex">{{ icon('tool') }}데이터 추출</h2>
 <div class="filters">{{ picker('추출할 위치','extract_field',rule.extract.field) }}
 <label class="wide">추출 정규식<input name="extract_pattern" required spellcheck="false" value="{{ rule.extract.pattern }}" placeholder="예시  번호 (?P&lt;number&gt;[0-9]+)"></label></div>
 <small>추출할 부분에 <code>(?P&lt;이름&gt;표현)</code> 형식으로 이름을 붙이세요. 처음 일치한 부분에서 값을 가져옵니다.</small>
@@ -32,11 +33,12 @@
 </div>
 <small>필수로 지정하지 않은 항목은 선택 사항입니다. 추출한 값이 하나도 없으면 실패합니다.<br>원본 전달에는 연결별 허용이 필요합니다. 허용한 항목만 전송됩니다.</small>
 </section>
+</div><div>
 {% include "rule_preview.html" %}
 <section>
 <label class="check"><input type="checkbox" name="active" value="true"{% if active %} checked{% endif %}> 저장 후 이 규칙을 활성화합니다</label>
 <p class="muted">저장한 버전은 이후 수신하는 알림에만 적용됩니다. 체크를 해제하면 규칙이 비활성화됩니다.</p>
 <div class="row"><a href="/rules">취소</a><button name="review" value="true">변경 검토</button></div>
 </section>
-</form>
+</div></form>
 {% endblock %}
