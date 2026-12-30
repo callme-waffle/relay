@@ -294,7 +294,7 @@ body{margin:0;background:#f6f7fb}
 #relay .plot .empty {padding:12px}
 #relay .plot {display:grid;place-items:center}
 #relay dialog .row {margin-top:22px}
-#relay .rule-grid {display:grid;grid-template-columns:1fr 1.4fr 1fr 1.2fr 1fr auto;align-items:center;gap:18px;padding:20px 24px;border-top:1px solid var(--hair)}
+#relay .rule-grid {display:grid;grid-template-columns:1fr 1.25fr .9fr 1.2fr 1.1fr .95fr 95px;align-items:center;gap:18px;padding:20px 24px;border-top:1px solid var(--hair)}
 #relay .rule-grid.caption {background:var(--faint);padding-block:13px;border:0;color:var(--sub);font-size:12px}
 #relay .rule-grid>* {min-width:0}
 #relay .rule-grid .pair {justify-items:start}
@@ -320,3 +320,20 @@ body{margin:0;background:#f6f7fb}
 #relay .tip {z-index:1}
 #relay .plot svg {position:absolute;inset:0}
 #relay main>[role=alert] {margin-top:18px}
+#relay .rule-grid .pair {grid-template-columns:minmax(0,1fr)}
+#relay .rule-grid form.flex {margin:0}
+#relay .prow .name {color:var(--ink)}
+#relay .prow:target,#relay .entry:target,#relay section:target {outline:2px solid var(--purple);outline-offset:2px}
+#relay .entry:target,#relay section:target {scroll-margin:12px}
+#relay .editor .filters+small {display:block;margin-top:8px}
+#relay ol.box {padding-left:34px}
+#relay .platforms .prow:nth-child(2) {--tone:var(--blue)}
+#relay .platforms .prow:nth-child(3) {--tone:var(--green)}
+#relay .platforms .prow:nth-child(4) {--tone:var(--orange)}
+#relay .tip {max-width:100%;white-space:normal}
+#relay .menu summary {display:grid}
+#relay .pair .meta {font-size:12px;font-weight:450}
+#relay .pair a.meta:hover {color:var(--purple)}
+@media(max-width:940px) {
+  #relay .rule-grid .connections {grid-column:span 2}
+}

@@ -45,7 +45,8 @@ function draw() {
     const [total, failed] = series[i];
     tip.textContent = labels[i] + (total ? `  ${rates[i].toFixed(2)}% · ${failed}건 실패` : " · 요청 없음");
     tip.style.left = Math.max(0, Math.min(w-tip.offsetWidth, xx-tip.offsetWidth/2)) + "px";
-    tip.style.top = (yy - 41) + "px";
+    const above = yy - tip.offsetHeight - 10;
+    tip.style.top = (above < 0 ? yy + 10 : above) + "px";
     slider.value = i;
     slider.setAttribute("aria-valuetext", tip.textContent);
   }
