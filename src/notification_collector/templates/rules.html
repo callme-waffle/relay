@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from 'connections.html' import linked %}
 {% block title %}규칙 · 알림 보관함{% endblock %}
 {% block body %}
 {% if prompt %}
@@ -14,13 +15,14 @@
 <a class="button" href="/rules/new">{{ icon('plus') }}새 규칙</a></div></div>
 <section class="panel rowlist">
 <div class="sectionhead between"><h2>알림과 서비스 연결</h2><small>{{ items|selectattr('active')|list|length }} / {{ items|length }}개 작동 중</small></div>
-{% if items %}<div class="rule-grid caption"><span>수집 앱</span><span>처리 규칙</span><span>검사 → 추출</span><span>실패 시 동작</span><span>작동 상태</span><span>관리</span></div>{% endif %}
+{% if items %}<div class="rule-grid caption"><span>수집 앱</span><span>처리 규칙</span><span>검사 → 추출</span><span>연결 플랫폼</span><span>실패 시 동작</span><span>작동 상태</span><span>관리</span></div>{% endif %}
 {% for item in items %}
 <div class="rule-grid">
 <div class="flex"><span class="tile">{{ icon('apps') }}</span><div>{{ item.rule.when.app or '모든 앱' }}<span class="meta">{{ item.rule.when.sender or '모든 발송지' }}</span></div></div>
 <div class="pair"><a href="/rules/{{ item.id }}/edit">{{ item.rule.name }}</a>
 <a class="meta" href="/rules/{{ item.id }}/versions">버전 {{ item.version }} · 이력</a></div>
 <span>{{ fields[item.rule.when.field] }} → {{ fields[item.rule.extract.field] }}</span>
+{{ linked((connections|default({})).get(item.id, [])) }}
 <span><small>실패 시</small> {{ actions[item.rule.on_failure] }}</span>
 <form action="/rules/{{ item.id }}/toggle" method="post" class="flex">{{ csrf() }}
 <input type="hidden" name="revision" value="{{ item.revision }}">

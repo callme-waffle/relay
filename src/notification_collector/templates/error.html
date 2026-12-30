@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}요청 확인{% endblock %}
+{% block body %}
+<section>
+<h1>요청을 처리할 수 없습니다</h1>
+<p>이전 화면에서 입력값을 확인하거나 목록을 다시 열어 주세요.</p>
+{% set root = '/' + path.split('/')[1] %}
+{% if root in ['/rules','/tools','/targets','/devices','/deliveries','/notifications','/retention','/login'] %}
+<a class="button" href="{{ root }}">{{ icon('back') }} {{ '로그인' if root=='/login' else '목록' }}으로 돌아가기</a>
+{% else %}<a href="/">대시보드로 돌아가기</a>{% endif %}
+</section>
+{% endblock %}

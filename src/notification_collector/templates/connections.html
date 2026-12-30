@@ -1,0 +1,7 @@
+{% macro linked(items) %}
+<div class="pair connections">
+{% for link in items %}
+<a class="meta" href="{{ link.path }}?edit={{ link.id }}#editor">{{ '조회' if link.path=='/tools' else '전송' }} · {{ link.name }}{% if not link.active %} (중지){% endif %}</a>
+{% else %}<small>연결 없음</small>{% endfor %}
+</div>
+{% endmacro %}

@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from 'connections.html' import linked %}
 {% block title %}규칙 작성 · 알림 보관함{% endblock %}
 {% macro picker(label,name,value) %}
 <label>{{ label }}<select name="{{ name }}">{% for key,text in fields.items() %}
@@ -35,6 +36,12 @@
 </section>
 </div><div>
 {% include "rule_preview.html" %}
+<section>
+<div class="row"><h2>연결 플랫폼</h2><span class="tag">{{ connections|length }}개</span></div>
+{{ linked(connections) }}
+<div class="row"><a href="/tools" target="_blank" rel="noopener">조회 도구 관리 ↗</a>
+<a href="/targets" target="_blank" rel="noopener">전송 연결 관리 ↗</a></div>
+</section>
 <section>
 <label class="check"><input type="checkbox" name="active" value="true"{% if active %} checked{% endif %}> 저장 후 이 규칙을 활성화합니다</label>
 <p class="muted">저장한 버전은 이후 수신하는 알림에만 적용됩니다. 체크를 해제하면 규칙이 비활성화됩니다.</p>
