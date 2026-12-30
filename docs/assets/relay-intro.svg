@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1600" height="448" viewBox="0 0 1600 448" role="img" aria-labelledby="title desc">
+  <title id="title">Relay — iPhone 알림을 내 서버로</title>
+  <desc id="desc">보라색 Relay 로고와 함께 알림이 개인 서버에 도착해 보관함과 외부 도구로 이어지는 모습을 그렸습니다.</desc>
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2=".35">
+      <stop stop-color="#fafaff"/><stop offset=".45" stop-color="#f3f3ff"/><stop offset="1" stop-color="#e1dfff"/>
+    </linearGradient>
+    <radialGradient id="wash">
+      <stop stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fcfcff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#6141db" stop-opacity=".42"/><stop offset="1" stop-color="#7e57ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="top" x1="0" y1=".14" x2=".85" y2="1">
+      <stop stop-color="#ac98ff"/><stop offset=".45" stop-color="#795bfa"/><stop offset="1" stop-color="#4a2bc9"/>
+    </linearGradient>
+    <linearGradient id="side">
+      <stop stop-color="#927aff"/><stop offset=".44" stop-color="#6043e2"/>
+      <stop offset=".5" stop-color="#775afa"/><stop offset=".55" stop-color="#4c30d0"/><stop offset="1" stop-color="#352198"/>
+    </linearGradient>
+    <linearGradient id="glass" x1=".1" y1=".1" x2=".86" y2="1">
+      <stop stop-color="#fff"/><stop offset=".55" stop-color="#efefff"/><stop offset="1" stop-color="#d8d5ff"/>
+    </linearGradient>
+    <linearGradient id="rim">
+      <stop stop-color="#d5ceff"/><stop offset=".45" stop-color="#aea0f6"/>
+      <stop offset=".5" stop-color="#ece8ff"/><stop offset=".56" stop-color="#9684ed"/><stop offset="1" stop-color="#c1b7ff"/>
+    </linearGradient>
+    <linearGradient id="fade">
+      <stop offset=".35" stop-color="white" stop-opacity="0"/><stop offset=".49" stop-color="white"/>
+    </linearGradient>
+    <mask id="right"><rect width="1600" height="448" fill="url(#fade)"/></mask>
+    <pattern id="grid" width="144" height="80" patternUnits="userSpaceOnUse" x="6" y="31">
+      <path d="M0 0 144 80M0 80 144 0" stroke="#9e96e8" opacity=".23" fill="none"/>
+      <circle cx="72" cy="40" r="2.4" fill="#b7b0f2"/>
+    </pattern>
+    <!-- Same three paths as the logo in the admin console. -->
+    <g id="mark">
+      <path d="M2 11 14 4q2-1 4 0l12 7-6 3.5L16 10l-8 4.5z"/>
+      <path d="m2 18 12-7q2-1 4 0l12 7-6 3.5-8-4.5L8 21.5Z" opacity=".73"/>
+      <path d="m2 25 12-7q2-1 4 0l12 7-6 3.5-8-4.5-8 4.5Z" opacity=".46"/>
+    </g>
+    <path id="face" d="M-155-13-25-85Q0-99 25-85L155-13Q179 0 155 13L25 85Q0 99-25 85L-155 13Q-179 0-155-13Z"/>
+    <path id="edge" d="M-167 0V24Q-167 32-155 37L-25 109Q0 123 25 109L155 37Q167 31 167 24V0Z"/>
+    <g id="layer">
+      <use xlink:href="#edge" fill="url(#rim)"/>
+      <use xlink:href="#face" fill="url(#glass)" stroke="white" stroke-width="2"/>
+      <use xlink:href="#face" transform="scale(.89)" fill="none" stroke="#bcb1ff" stroke-width="1.5"/>
+    </g>
+    <g id="chip">
+      <ellipse cy="49" rx="100" ry="33" fill="url(#shade)" opacity=".65"/>
+      <rect x="-53" y="-46" width="106" height="106" rx="30" fill="url(#rim)"/>
+      <rect x="-53" y="-54" width="106" height="106" rx="30" fill="url(#glass)" stroke="white" stroke-width="3"/>
+    </g>
+    <g id="dot">
+      <circle r="12" fill="#8063ee" opacity=".19"/>
+      <circle r="6.5" fill="#7555ee" stroke="white" stroke-width="3"/>
+    </g>
+  </defs>
+  <rect width="1600" height="448" fill="url(#base)"/>
+  <ellipse cx="370" cy="206" rx="740" ry="390" fill="url(#wash)"/>
+  <g mask="url(#right)">
+    <rect width="1600" height="448" fill="url(#grid)"/>
+    <g fill="none" stroke="#fff" stroke-width="2" opacity=".82">
+      <path d="M576 450 976 228Q998 216 976 204L606-2M1200-24 1458 119Q1479 131 1501 119L1630 48"/>
+      <path d="M1050 470 1400 276Q1422 264 1444 276L1620 374M600 212 790 106Q808 96 826 106L900 147"/>
+    </g>
+    <ellipse cx="1130" cy="205" rx="516" ry="285" fill="url(#wash)"/>
+    <g stroke-linecap="round" stroke-linejoin="round" stroke-width="3.6" fill="none">
+      <path d="M623 293 846 169 1098 309M1202 256 1466 109 1654 213M1182 200 1454 351 1650 242" stroke="#b0a4f6"/>
+      <path d="M810 189 846 169 1038 276M1262 223 1418 136M1254 240 1418 331" stroke="#7756ed"/>
+    </g>
+    <use xlink:href="#dot" x="941" y="222"/>
+    <use xlink:href="#dot" x="1336" y="181"/>
+    <use xlink:href="#dot" x="1353" y="295"/>
+    <use xlink:href="#dot" x="746" y="225"/>
+    <ellipse cx="1140" cy="332" rx="247" ry="89" fill="url(#shade)"/>
+    <g transform="translate(1140 259)">
+      <use xlink:href="#layer"/>
+      <use xlink:href="#layer" y="-48"/>
+      <g transform="translate(0 -96)">
+        <use xlink:href="#edge" fill="url(#side)"/>
+        <use xlink:href="#face" fill="url(#top)" stroke="#e4ddff" stroke-width="2"/>
+        <use xlink:href="#face" transform="scale(.9)" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="2"/>
+        <use xlink:href="#mark" transform="translate(-72 -47) scale(4.5 2.8)" fill="#fff"/>
+        <g transform="matrix(1 -.55 0 1 108 46)" fill="#d8d2ff">
+          <circle r="3.5"/><circle cx="13" r="3.5"/><circle cx="26" r="3.5" fill="#75ffdb"/>
+        </g>
+      </g>
+    </g>
+    <use xlink:href="#chip" x="846" y="153"/>
+    <use xlink:href="#chip" x="1466" y="97"/>
+    <use xlink:href="#chip" x="1454" y="332"/>
+    <g stroke="#6446df" fill="none" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+      <path transform="translate(846 153)" d="M-24 13Q-17 4-17-4V-8A17 17 0 0 1 17-8V-4Q17 4 24 13Z M-6 22Q0 29 6 22"/>
+      <g transform="translate(1466 96)">
+        <ellipse cy="-16" rx="22" ry="9"/>
+        <path d="M-22-16V16C-22 28 22 28 22 16V-16M-22 0C-22 12 22 12 22 0"/>
+      </g>
+      <path transform="translate(1454 332)" d="M-16-13-29 0-16 13M16-13 29 0 16 13M6-22-6 22"/>
+    </g>
+    <circle cx="888" cy="111" r="14" fill="#ff7d63" stroke="#fff" stroke-width="5"/>
+  </g>
+  <use xlink:href="#mark" transform="translate(111 108) scale(4.1)" fill="#6446df"/>
+  <g font-family="-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,'Apple SD Gothic Neo','Noto Sans KR',sans-serif">
+    <text x="258" y="218" fill="#191d30" font-size="130" letter-spacing="-6" font-weight="750">Relay</text>
+    <text x="119" y="311" fill="#505673" font-size="45" letter-spacing="-1.4" font-weight="540">iPhone 알림을 내 서버로</text>
+  </g>
+</svg>
