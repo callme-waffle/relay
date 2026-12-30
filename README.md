@@ -1,142 +1,76 @@
-# iPhone 알림 보관함
+**English** · [한국어](docs/guide/README.ko.md)　|　[User guide](docs/guide/usage.md) · [한국어 사용 가이드](docs/guide/usage.ko.md)
 
-개인이 선택한 앱의 알림을 수집하고 검색합니다. 원본과 최초 처리 작업은 SQLite 파일에 함께 저장합니다. 사용자가 설정한 규칙으로 새 알림에서 값을 추출합니다. M4부터 규칙별로 조회 도구와 전송 연결을 구성하고 과거 원본을 다시 처리할 수 있습니다. **활성 수신처를 등록하면 이후 새 알림이 실제로 전송될 수 있습니다.** [작업 결과](docs/m4/M4-completion-report.md)와 [입력 규격](docs/m1/M1-S3-T1-data-contract.md)을 참고하세요.
+![Relay — Self-hosted iPhone notifications](docs/assets/relay-intro.svg)
 
-## 한 대에서 로컬 시험하기
+**Relay turns the iPhone notifications you choose into a searchable archive on your own server.** Send an alert through Apple Shortcuts, extract the fields you care about, and share them with your tools. For example, Relay can pull an order number from a shipping alert so you can look it up long after you dismiss the notification.
 
-Docker Compose와 OpenSSL(인증서 생성 도구)이 필요합니다. 프로젝트 최상위에서 처음 한 번만 실행하세요.
+**[Download ZIP](https://github.com/callme-waffle/relay/archive/refs/heads/main.zip)** · [Quick start](#quick-start) · [Connect your iPhone](docs/guide/usage.md#connect-an-iphone) · [Troubleshooting](docs/guide/usage.md#troubleshooting)
+
+## Why Relay?
+
+- **Choose what you collect.** Select apps and fields in Shortcuts. Give each device its own revocable key and check its receipt history.
+- **Test rules on saved alerts.** Preview the values a rule extracts. Reprocess older notifications without sending them to external services again.
+- **Reuse a rule across tools.** Expose selected fields through read-only MCP (Model Context Protocol) tools or send them to an HTTPS webhook.
+- **Control retention.** Keep originals and extracted data in SQLite on your server. Set an age limit, a size limit, or both.
+
+[Desktop dashboard](docs/m4/design/screenshots/dashboard-1440.png) · [Mobile dashboard](docs/m4/design/screenshots/dashboard-390.png) · [Rule editor](docs/m4/design/screenshots/editor-1440.png) — screenshots use sample data.
+
+## Quick start
+
+You'll need **Docker with Docker Compose** and **OpenSSL** on macOS or Linux. Start Docker first. You can try Relay without an iPhone or an external service account.
+
+### 1. Get the project
+
+[Download the ZIP](https://github.com/callme-waffle/relay/archive/refs/heads/main.zip), extract it, and open a terminal in the `relay-main` directory. If you use Git, run these commands instead.
+
+```sh
+git clone --branch main https://github.com/callme-waffle/relay.git
+cd relay
+```
+
+### 2. Start Relay
 
 ```sh
 sh scripts/prepare-local.sh
-docker compose config --quiet
 docker compose up --build --detach
 docker compose ps
 ```
 
-- 관리 화면은 [https://127.0.0.1:8443](https://127.0.0.1:8443)입니다. 최초 관리자 암호는 본인만 볼 수 있는 환경에서 `private/admin_password` 파일로 확인하세요. 저장소가 초기화되면 파일을 바꿔도 기존 암호가 바뀌지 않습니다.
-- 로컬 시험용 인증서는 30일간 유효하며 기기에서 자동 신뢰되지 않습니다. 인증서 확인에는 아래 명령을 사용하세요. 운영과 실기기 연결에는 서버 이름에 맞는 신뢰할 수 있는 인증서를 준비하세요.
-- `private/`는 Git에서 제외합니다. 스크립트는 기존 암호와 인증서를 덮어쓰지 않습니다. 인증서를 교체할 때는 전용 폴더의 cert.pem과 key.pem만 읽기 전용으로 연결하세요. 컨테이너 사용자 번호 10001이 두 파일과 초기 암호 파일을 읽을 수 있어야 합니다.
-- 두 서비스의 저장 공간은 Compose의 storage 볼륨입니다. `docker compose restart`로 재시작하고 `docker compose stop`으로 중지합니다. 볼륨을 삭제하면 관리자 설정과 원본도 사라집니다.
+Run the first command only once. It creates an initial admin password and a 30-day local test certificate under `private/`. The first build needs internet access to download dependencies.
 
-```sh
-curl -fsS --cacert private/tls/cert.pem https://127.0.0.1:8443/login
-```
+### 3. Register a device
 
-### 첫 수신 시험
+Once `admin` and `ingest` are running, open the [admin console](https://127.0.0.1:8443/login). Your browser may warn about the locally generated certificate. Sign in with the password in `private/admin_password`.
 
-1. 로그인 후 **기기 관리 → 인증 정보 발급**을 선택하세요. 기기마다 다른 키를 사용하고 한 번만 표시되는 값을 보관하세요.
-2. 아래 예시는 로컬의 가상 전송입니다. Bash에서 기기 키만 입력하세요. 키와 실제 알림을 채팅이나 Git에 복사하지 마세요.
+The console is currently in Korean. Go to **기기 관리** (Devices), enter a device name, and select **인증 정보 발급** (Issue credentials). Copy the key now. Relay displays it only once.
 
-```bash
-read -rs -p '기기 키 (Bearer 제외) ' key
-printf '\n'
-printf 'Authorization: Bearer %s\n' "$key" | curl -sS \
-  --cacert private/tls/cert.pem -H @- -H 'Content-Type: application/json' \
-  --data '{"delivery_id":"local-001","app":"시험 앱","body":"첫 알림"}' \
-  https://127.0.0.1:8444/notifications
-unset key
-```
+### 4. Send a sample notification
 
-3. **기기 관리 → 수신 결과 새로고침**과 **설정 → 원본 검색**에서 확인하세요. 같은 전송 번호로 동일한 내용을 보내면 기존 원본 번호가 반환됩니다. 전송 번호를 바꾸면 별도 원본이 생성됩니다. 원본 검색은 앱 이름 완전 일치와 대소문자를 구분하는 키워드 부분 일치입니다. 기간은 협정 세계시 기준 서버 저장일 양끝을 포함합니다. 검색어가 브라우저 방문 기록에 남을 수 있습니다.
-4. **보관 정책**의 두 칸을 비우면 영구 보관합니다. 기간 또는 용량을 입력하고 예상 삭제량을 확인한 뒤 적용하세요. 삭제는 되돌릴 수 없습니다. 자동 정리 검증에는 별도의 시험용 저장 공간만 사용하세요.
-
-### 전송 번호 생략과 기기별 수신 로그
-
-단축어에서 `delivery_id`를 생략하고 `{"app":"시험 앱","body":"첫 알림"}`만 보내도 됩니다. 서버가 요청마다 UUID(무작위 고유 번호)를 생성하여 저장하고 성공 응답의 `delivery_id`로 돌려줍니다. 빈 문자열이나 공백, `null`은 입력 오류입니다.
-
-**번호가 없는 요청은 같은 내용도 매번 새 알림으로 처리합니다.** 활성화된 규칙과 수신처도 새로 실행될 수 있습니다. 응답 유실에 대비해 중복 전송을 방지하려면 최초 요청 전에 기기에서 전송 번호를 만들고 재시도할 때 같은 번호와 같은 내용을 사용하세요.
-
-**기기 관리 → 해당 기기 → 수신 로그**에서 최근 30일의 수신 결과를 확인합니다. 신규 저장, 중복 확인, 전송 번호 충돌, 삭제된 번호 차단, 요청 형식·입력 항목 오류가 표시됩니다. 오류만 선택할 수 있고, 보관 중인 원본은 상세 화면으로 연결됩니다. 인증 실패는 기기에 귀속하지 않습니다.
-
-기록에는 기기 번호, 서버 수신 시각, 응답 코드와 원본 연결만 보관합니다. 원본 삭제 시 연결이 해제됩니다. 도입 전 30일간의 보관 원본은 ‘기존 원본’으로 표시하며 이전 중복·오류 이력은 복원하지 않습니다.
-
-### Relay 관리자 화면
-
-첫 화면에서 집계 카드를 누르면 원본, 처리 흐름, 조회 도구, 사용처별 접근 권한으로 이동합니다. 오른쪽 위 기기 관리 옆의 톱니바퀴에서 원본 검색, 전송 연결, 보관 정책, 로그아웃을 선택할 수 있습니다.
-
-- 알림 출처 앱은 보관 원본의 비어 있지 않은 앱 이름 종류입니다. 허용한 사용처는 활성 도구를 하나 이상 조회할 수 있는 유효한 인증키의 수입니다. 하나의 서비스가 여러 키를 쓸 수 있습니다.
-- 요청 실패율은 최근 1시간·24시간·7일 동안 실패한 전송 횟수를 성공과 실패가 확인된 전송 횟수로 나눈 값입니다. 재시도도 각각 계산합니다. 시간은 협정 세계시이며 그래프에서 각 구간의 시작 시각을 확인할 수 있습니다. 확정된 요청이 없으면 비율을 표시하지 않습니다.
-- 새로고침으로 현황을 다시 불러옵니다. **실행 기록**에서 전송별 최종 상태와 각 시도를 확인합니다. 응답이 불확실하면 중복 위험을 확인하고 재시도하세요.
-
-[화면 예시와 로컬 검수 절차](docs/m4/design/comparison.md)를 참고하세요. 새 대시보드는 관리자 서버에 새 코드가 로드된 뒤 표시됩니다.
-
-### 규칙을 시험하고 적용하기
-
-1. 위의 첫 수신 시험으로 원본을 한 건 저장하세요. **처리 흐름 → 새 규칙**을 열고 이름을 정합니다.
-2. 앱 이름을 `시험 앱`으로, 검사 항목을 본문으로, 조건 정규식을 `첫`으로 지정하세요. 발송지 칸은 비워 둡니다.
-3. 추출할 위치를 본문으로 설정하고 추출 정규식에 `첫 (?P<종류>.+)`, 필수 항목에 `종류`를 입력하세요. 괄호 속 이름이 추출 항목 이름입니다.
-4. 최근 원본에서 첫 시험 알림을 선택한 뒤 **시험 실행**을 누르세요. 결과는 `종류 = 알림`입니다. 이전 원본도 검색해서 번호를 직접 입력할 수 있습니다. 시험 결과는 저장하지 않습니다.
-5. **저장 후 이 규칙을 활성화합니다**를 체크하고 **변경 검토 → 적용 확정 → 아니요, 새 알림만**을 선택하세요. 첫 수신 시험의 전송 번호만 `local-002`로 바꿔 다시 보내고 **설정 → 원본 검색 → 상세**에서 결과를 확인하세요. 처리 대기 중이면 화면에서 새로고침을 누르세요.
-
-활성 규칙은 모두 독립적으로 실행합니다. 수정은 새 버전으로 저장하며 비활성화해도 이전 결과와 버전은 남습니다. 수신 당시 버전이 없는 M2 원본에는 자동 적용되지 않습니다. 보관 한도는 원본과 추출 결과를 합산합니다. 추출 직후에도 한도를 넘으면 원본과 그 결과가 함께 삭제될 수 있습니다.
-
-처음에는 실패 동작이 오류 기록으로 설정됩니다. 무시를 선택해도 실패 상태가 표시됩니다. 원본 전달은 연결별 명시적 허용이 필요하며 허용한 원본 항목만 보낼 수 있습니다. [실행 한도](docs/m3/M3-S1-T1-rule-engine.md)와 [중단 복구](docs/m3/M3-S3-T1-processing.md)를 참고하세요.
-
-M2·M3에서 올릴 때는 두 서비스를 정지하고 기존 저장 공간을 백업한 뒤 같은 프로젝트에서 다시 빌드하세요. 시작하면 저장 구조가 자동으로 확장됩니다. 이전 버전과 새 버전을 같은 저장 공간에 동시에 실행하지 마세요.
-
-### 기존 알림을 다시 처리하기
-
-1. 규칙 작성 화면에서 **변경 검토**를 누르세요. 추출 이름을 없애면 이를 사용하는 조회 도구와 수신처가 중지됩니다. 이름이 같아도 값이 달라질 수 있으므로 바뀐 식과 원본 허용 항목을 확인하세요. 취소하면 버전과 연결이 유지됩니다.
-2. 활성 상태로 적용한 뒤 기존 알림에도 적용할지 묻습니다. 거절하거나 닫아도 새 알림에는 적용됩니다. 나중에 **처리 흐름 → 기존 알림 적용**에서 다시 선택할 수 있습니다.
-3. 서버 저장일 양끝을 입력하거나 개별 번호를 선택하세요. 적용 시점보다 앞서 받은 보관 원본만 포함됩니다. M3에서 가져온 활성 규칙은 첫 이전 시점까지의 원본을 선택할 수 있습니다.
-4. **결과 비교**에서 예상 건수와 전후 값을 검토하고 확정하세요. 재처리에서는 조회 결과만 바뀝니다. 성공하면 새 값을 사용하고 불일치하면 조회에서 제외합니다. 오류와 추출 실패 시 기존 조회 상태를 유지합니다. 과거 성공 결과도 보관량에 들어가므로 한도가 작으면 원본이 삭제될 수 있습니다.
-5. **처리 흐름 → 최근 재처리**에서 상태를 새로고침하거나 실패한 항목만 다시 시도하세요. 상세 화면에서 수신 당시 버전과 현재 조회 기준을 비교할 수 있습니다.
-
-### 로컬 조회 도구 사용
-
-MCP는 인공지능 서비스 등에서 도구를 찾고 호출하는 표준 통신 규약입니다. **MCP 도구**에서 사용처별 인증키를 발급하세요. 발급할 때 한 번만 표시되며 기기 키와 구분합니다. 같은 규칙으로 여러 도구를 만들고 이름, 설명, 반환할 추출 이름, 접근할 키와 활성 상태를 각각 지정하세요. 조건 항목과 일치할 값을 입력하면 해당 값과 정확히 일치하는 결과만 반환합니다. 원본 항목은 선택할 수 없습니다.
-
-조회 프로그램은 표준 입출력으로 통신하며 네트워크를 사용하지 않습니다. Bash에서 아래와 같이 실행한 뒤 한 줄에 한 요청씩 입력할 수 있습니다. 키 값은 명령줄이나 설정 파일에 적지 마세요. Docker를 제어하는 사용자는 실행 중 환경 변수에 접근할 수 있으므로 신뢰하는 장비에서만 사용하세요.
+Run this in **Bash** from the project directory. When prompted, paste only the device key, without the `Bearer` prefix. Your input stays hidden.
 
 ```bash
 (
-  read -rs -p '조회 전용 키 ' COLLECTOR_QUERY_KEY
+  read -rs -p 'Device key: ' key
   printf '\n'
-  export COLLECTOR_QUERY_KEY
-  docker compose run --rm --no-deps -T -e COLLECTOR_QUERY_KEY query
+  printf 'Authorization: Bearer %s\n' "$key" | curl -sS \
+    --cacert private/tls/cert.pem -H @- -H 'Content-Type: application/json' \
+    --data '{"app":"Parcel","body":"Order 4821"}' \
+    https://127.0.0.1:8444/notifications
 )
 ```
 
-아래 예에서는 등록한 도구 이름을 `lookup`으로 가정합니다. 프로토콜 버전은 2025-11-25입니다. 기본 한도는 서버 저장 시각 기준 최근 30일·50건이며 호출자는 도구 설정 이내로 줄일 수 있습니다. 종료하려면 입력을 마치고 Ctrl+D를 누르세요.
+Look for `"status":"accepted"` in the response. Open **기기 관리 → 수신 로그** (Devices → Receipt log) to see the new entry and its original content. Each request without a `delivery_id` creates a new notification. For retries, [reuse a stable ID](docs/guide/usage.md#retries-and-receipt-history).
 
-```jsonl
-{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"local","version":"1"}}}
-{"jsonrpc":"2.0","method":"notifications/initialized"}
-{"jsonrpc":"2.0","id":2,"method":"tools/list"}
-{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"lookup","arguments":{"days":7,"limit":10}}}
-```
+> The default installation accepts connections only from this computer. Follow the [iPhone guide](docs/guide/usage.md#connect-an-iphone) to configure a reachable address and a trusted certificate. Once you enable a webhook, matching new notifications can send real data to that destination.
 
-**MCP 도구 → 최근 조회**에서 시각과 키 번호, 도구 번호, 결과 건수를 확인하세요. 키를 폐기하거나 도구를 비활성화하면 이후 호출이 차단됩니다. OpenAI 계정 연결과 실제 호출은 검증하지 않았습니다.
+## Next steps
 
-### 수신처별 전송 설정
+| Goal | Guide |
+|---|---|
+| Extract `4821` from the sample alert | [Test your first rule](docs/guide/usage.md#test-a-rule) |
+| Query saved values from an AI client | [Configure read-only MCP tools](docs/guide/usage.md#read-only-mcp-tools) |
+| Forward selected fields to another service | [Set up a webhook](docs/guide/usage.md#webhooks) |
+| Check a failed request | [Troubleshooting](docs/guide/usage.md#troubleshooting) |
+| Run tests locally | [Development](docs/guide/usage.md#development) |
 
-**설정 → 전송 연결**에서 규칙과 전송할 추출 이름을 지정하세요. 주소는 암호화된 웹 주소(HTTPS)이며 POST(제출)와 PUT(지정 자원에 쓰기)을 지원합니다. 주소에 인증 정보나 질의 문자열을 넣지 마세요. 전송할 값은 이름과 문자열 값으로 구성된 JSON 형식입니다. 추출 실패 시 원본 전달은 규칙에서 원본 전달을 선택하고 수신처에서도 원본 항목을 명시적으로 허용해야 합니다. 미리보기는 가상 값만 사용합니다.
-
-인증이 필요한 경우 전송 전용 폴더 `private/targets/`에 인증키 값만 담은 파일을 두세요. 파일 이름은 영문 소문자로 시작하고 소문자·숫자·밑줄·붙임표를 사용합니다. 컨테이너 사용자 10001이 읽을 수 있도록 하고 관리자 암호나 다른 비밀 파일을 이 폴더에 넣지 마세요. 아래 추가 구성을 사용해야 수집 서비스에서 파일을 읽습니다. 관리 화면에는 파일 이름만 입력합니다. 요청의 Authorization 머리글에 Bearer 방식으로 전달합니다.
-
-```sh
-docker compose -f compose.yaml -f compose.delivery.yaml up --detach
-```
-
-활성화 이후 신규 수신만 전송됩니다. 수신처 설정을 바꾸거나 중지하면 이전 설정의 미전송 작업은 건너뜁니다. 일반 인터넷 공개 주소만 허용하며 로컬·사설 주소와 지정 내부망 대역, 다른 주소로의 자동 이동은 차단합니다. **실행 기록**에서 실패 또는 응답 불확실 항목을 확인하세요. 이미 처리했을 수 있으므로 수신처를 확인한 뒤 해당 건만 수동으로 재시도하세요. 외부로 나간 요청은 취소할 수 없습니다. 조회·전송 이력은 30일간 유지하며 연결된 원본이 삭제되면 전송 이력도 함께 삭제됩니다.
-
-### 실기기와 내부망 연결
-
-기본 설정은 두 입구 모두 서버 자체에만 열립니다. 별도 설치에서는 [.env.example](.env.example)을 참고해 Git에서 제외되는 .env에 실제 설정을 넣으세요.
-
-- INGEST_BIND에 서버의 수집용 내부 주소를 지정합니다. 단축어는 iPhone이 접근할 수 있는 암호화된 서버 주소와 수집 포트를 사용합니다. iPhone의 localhost는 iPhone 자신입니다. 기기 화면의 안내에 따라 가상 입력부터 시험하세요.
-- 관리자 접속에는 ADMIN_BIND와 ADMIN_NETWORKS(쉼표로 구분한 허용 주소 또는 네트워크 범위)를 지정합니다. 실제 망 크기를 확인하기 전에는 100.0.X.X 전체를 허용하지 마세요. 기본 로컬 연결에만 Docker가 전달하는 게이트웨이 주소를 자동 추가합니다. 내부망에서 출발지 주소가 변환되면 게이트웨이 전체를 허용하지 말고 실제 출발지를 식별할 수 있는 배치와 방화벽을 먼저 확인하세요. 서버 자체와 지정망의 로그인, 망 밖의 차단을 각각 재시험하세요.
-- 설정 변경 후 `docker compose up --detach`를 실행하세요. 인증서 폴더는 CERT_DIR, 초기 암호 파일은 ADMIN_PASSWORD_FILE로 지정합니다. 기본 포트 번호는 ADMIN_PORT=8443, INGEST_PORT=8444입니다.
-
-## 개발 검증
-
-Python 3.12와 uv(Python 환경 관리 도구)를 사용합니다.
-
-```sh
-uv sync --frozen
-uv run --frozen python -m pytest -q
-uv run --frozen ruff check src tests
-uv run --frozen ruff format --check src tests
-```
-
-시험마다 임시 저장소를 생성합니다. M1 가상 사례 8건의 수신·원본·등록 작업·규칙별 실행 결과·도구별 조회값과 수신처별 전송 횟수를 대조합니다. 통합 시험에는 OpenSSL과 이 컴퓨터의 전용 시험 포트를 여는 권한이 필요합니다. 실제 iPhone과 별도 내부망 시험은 로컬 결과와 구분합니다.
+Use `docker compose stop` to pause Relay and `docker compose start` to resume it. Your data stays in the `storage` volume. Deleting the volume removes notifications and account settings.
