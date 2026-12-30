@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      width="1600" height="448" viewBox="0 0 1600 448" role="img" aria-labelledby="title desc">
-  <title id="title">Relay — iPhone 알림을 내 서버로</title>
-  <desc id="desc">보라색 Relay 로고와 함께 알림이 개인 서버에 도착해 보관함과 외부 도구로 이어지는 모습을 그렸습니다.</desc>
+  <title id="title">Relay — Self-hosted iPhone notifications</title>
+  <desc id="desc">The Relay logo beside a notification routed through a personal server to storage and connected tools.</desc>
   <defs>
     <linearGradient id="base" x1="0" y1="0" x2="1" y2=".35">
       <stop stop-color="#fafaff"/><stop offset=".45" stop-color="#f3f3ff"/><stop offset="1" stop-color="#e1dfff"/>
@@ -67,7 +67,7 @@
     </g>
     <ellipse cx="1130" cy="205" rx="516" ry="285" fill="url(#wash)"/>
     <g stroke-linecap="round" stroke-linejoin="round" stroke-width="3.6" fill="none">
-      <path d="M623 293 846 169 1098 309M1202 256 1466 109 1654 213M1182 200 1454 351 1650 242" stroke="#b0a4f6"/>
+      <path d="M700 250 846 169 1098 309M1202 256 1466 109 1654 213M1182 200 1454 351 1650 242" stroke="#b0a4f6"/>
       <path d="M810 189 846 169 1038 276M1262 223 1418 136M1254 240 1418 331" stroke="#7756ed"/>
     </g>
     <use xlink:href="#dot" x="941" y="222"/>
@@ -102,8 +102,8 @@
     <circle cx="888" cy="111" r="14" fill="#ff7d63" stroke="#fff" stroke-width="5"/>
   </g>
   <use xlink:href="#mark" transform="translate(111 108) scale(4.1)" fill="#6446df"/>
-  <g font-family="-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,'Apple SD Gothic Neo','Noto Sans KR',sans-serif">
+  <g font-family="-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif">
     <text x="258" y="218" fill="#191d30" font-size="130" letter-spacing="-6" font-weight="750">Relay</text>
-    <text x="119" y="311" fill="#505673" font-size="45" letter-spacing="-1.4" font-weight="540">iPhone 알림을 내 서버로</text>
+    <text x="119" y="311" fill="#505673" font-size="38" letter-spacing="-1.15" font-weight="500">Self-hosted iPhone notifications</text>
   </g>
 </svg>
