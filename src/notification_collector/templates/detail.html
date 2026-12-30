@@ -9,12 +9,12 @@
 <dt>원본 용량</dt><dd>{{ row.size }}바이트</dd></dl>
 </section>
 <section>
-<h2>기기가 보낸 값</h2>
+<h2>저장된 알림 항목</h2>
 <dl>{% for key,label in fields.items() %}
 <dt>{{ label }}</dt>
 <dd>{% if key not in payload %}<small>미제공</small>{% elif payload[key] is none %}<small>값 없음 (null)</small>{% elif payload[key]=='' %}<small>빈 문자열</small>{% else %}{{ payload[key] }}{% endif %}</dd>
 {% endfor %}</dl>
-<details><summary>전송 원본 보기</summary><pre>{{ row.payload }}</pre></details>
+<details><summary>저장 원본 보기</summary><pre>{{ row.payload }}</pre></details>
 </section>
 </div><div><section>
 <div class="row"><h2>수신 당시 규칙 · {{ runs|length }}개</h2>
