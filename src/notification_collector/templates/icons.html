@@ -1,0 +1,23 @@
+{% macro icon(name, extra='') -%}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+     stroke-linecap="round" stroke-linejoin="round" class="ic {{ extra }}" aria-hidden="true">
+{% if name == 'apps' %}<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>
+{% elif name == 'flow' %}<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><path d="M6.5 10v5a2.5 2.5 0 0 0 2.5 2.5h5M10 6.5h5a2.5 2.5 0 0 1 2.5 2.5v5"/>
+{% elif name == 'tool' %}<path d="M12 2 3 7v10l9 5 9-5V7L12 2ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/>
+{% elif name == 'plug' %}<path d="m14 6 4-4m0 8 4-4M11 4l9 9m-7-7-3 3a4 4 0 0 0 0 5 4 4 0 0 0 5 0l3-3M4 11l9 9M6 13l-3 3a3.5 3.5 0 1 0 5 5l3-3"/>
+{% elif name == 'go' %}<path d="m9 6 6 6-6 6"/>
+{% elif name == 'diag' %}<path d="M6 18 18 6M6 6h12v12"/>
+{% elif name == 'phone' %}<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>
+{% elif name == 'gear' %}<path d="m10 2-.6 2.4-2 .9L5 4 2.8 8l1.8 1.7v4.6L2.8 16 5 20l2.4-1.3 2 .9L10 22h4l.6-2.4 2-.9L19 20l2.2-4-1.8-1.7V9.7L21.2 8 19 4l-2.4 1.3-2-.9L14 2Z"/><circle cx="12" cy="12" r="3.5"/>
+{% elif name == 'close' %}<path d="m6 6 12 12M6 18 18 6"/>
+{% elif name == 'arrow' %}<path d="M4 12h16m-6-6 6 6-6 6"/>
+{% elif name == 'pause' %}<path d="M8 5v14m8-14v14" stroke-width="3"/>
+{% elif name == 'play' %}<path d="m6 4 13 8-13 8z"/>
+{% elif name == 'ok' %}<path d="m5 12 4 4L19 6"/>
+{% elif name == 'error' %}<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.1"/>
+{% elif name == 'plus' %}<path d="M5 12h14M12 5v14"/>
+{% elif name == 'back' %}<path d="M20 12H4m6-6-6 6 6 6"/>
+{% endif %}
+</svg>
+{%- endmacro %}
+{% macro logo() %}<svg viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><path d="M2 11 14 4q2-1 4 0l12 7-6 3.5L16 10l-8 4.5z"/><path d="m2 18 12-7q2-1 4 0l12 7-6 3.5-8-4.5L8 21.5Z" opacity=".73"/><path d="m2 25 12-7q2-1 4 0l12 7-6 3.5-8-4.5-8 4.5Z" opacity=".46"/></g></svg>Relay{% endmacro %}

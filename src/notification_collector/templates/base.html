@@ -1,24 +1,42 @@
+{% from 'icons.html' import icon, logo %}
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ request.state.csrf }}">{% endmacro %}
+{% set path = request.url.path %}
 <!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}알림 보관함{% endblock %}</title>
+<meta name="color-scheme" content="light dark">
+<title>{% block title %}알림 보관함{% endblock %} · Relay</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
-{% macro csrf() %}<input type="hidden" name="csrf" value="{{ request.state.csrf }}">{% endmacro %}
-<header><div class="bar">
-<a class="brand" href="/"><svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="24" height="22" rx="6"/><path d="M2 15h7l2 4h6l2-4h7M9 9h10"/></svg> 알림 보관함</a>
+<body id="relay">
+<header><div class="wrap">
+<a class="word" href="/" aria-label="Relay 홈">{{ logo() }}</a>
 {% if request.state.csrf %}
-<nav>{% for path,label in [('/notifications','원본'),('/rules','규칙'),('/tools','조회 도구'),('/targets','전송'),('/devices','기기'),('/retention','보관 정책')] %}
-<a href="{{ path }}" {% if request.url.path.startswith(path) %}aria-current="page"{% endif %}>{{ label }}</a>
-{% endfor %}</nav>
-<form action="/logout" method="post">{{ csrf() }}<button class="plain">로그아웃</button></form>
+<nav aria-label="주 메뉴">
+{% for href,label in [('/','대시보드'),('/rules','처리 흐름'),('/tools','MCP 도구'),('/deliveries','실행 기록')] %}
+<a href="{{ href }}"{% if path==href or path.startswith(href+'/') %} aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}
+</nav>
+<div class="flex system">
+<a class="device" href="/devices" aria-label="기기 관리">{{ icon('phone') }}<span>기기 관리</span></a>
+<details class="menu">
+<summary class="settings" aria-label="설정">{{ icon('gear') }}</summary>
+<div class="panel">
+{% for href,label in [('/notifications','원본 검색'),('/targets','전송 연결'),('/retention','보관 정책')] %}
+<a href="{{ href }}"{% if path.startswith(href) %} aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}
+<form action="/logout" method="post">{{ csrf() }}<button>로그아웃</button></form>
+</div>
+</details>
+</div>
+<script src="/static/menu.js" defer></script>
 {% endif %}
 </div></header>
-<main>
+<main class="wrap">
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 {% block body %}{% endblock %}
 </main>
+<footer class="wrap between"><span>Relay · 개인 서버</span>{% if request.state.csrf %}<span>협정 세계시 기준</span>{% endif %}</footer>
 </body></html>
