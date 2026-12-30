@@ -121,6 +121,21 @@ async function verify(browser) {
   }
   await page.keyboard.press("Escape");
   await page.locator("dialog").waitFor({state:"hidden"});
+  await go("/devices");
+  await page.click('a[href="/devices/1/receipts"]');
+  await page.getByText("전체 601건").waitFor();
+  for (const width of widths) await fit("receipts",width);
+  await page.click('.segment a[href="?errors=1"]');
+  await page.getByText(/입력 항목 오류/).waitFor();
+  assert.equal(await page.locator(".entry").count(),1);
+  await fit("receipt errors",390);
+  await shot("receipt-errors-390");
+  await page.click('.segment a[href="?errors=0"]');
+  await page.getByText("다음 →").click();
+  await page.getByText("2쪽",{exact:true}).waitFor();
+  await page.locator(".entry a").first().click();
+  await page.getByText("수신 로그",{exact:true}).click();
+  await page.getByText("전체 601건").waitFor();
   await fit("forms",390);
   await go("/devices");
   await page.fill("[name=name]","시험용 기기");

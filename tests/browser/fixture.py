@@ -64,6 +64,11 @@ def seed(admin, path):
                 "INSERT INTO delivery_attempts VALUES(?,1,?,?,?)",
                 (n, at, status, 200 if status == "success" else 503),
             )
+        db.execute("""INSERT INTO receipt_log(device_id,received_at,code,notification_id)
+                      SELECT device_id,stored_at,201,id FROM notifications""")
+        db.execute(
+            "INSERT INTO receipt_log(device_id,received_at,code) VALUES(1,?,422)", (instant + 1,)
+        )
         db.execute("UPDATE activations SET boundary=600")
 
 
