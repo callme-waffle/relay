@@ -1,19 +1,19 @@
 {% extends 'base.html' %}
 {% block body %}
 <h1>기존 알림 적용 · 규칙 #{{ rid }}</h1>
-<p>새 알림에는 이미 적용했습니다. 기존 알림을 다시 처리해도 외부 전송은 0건입니다.</p>
+<p class="box">새 알림에는 이미 적용했습니다. 기존 알림을 다시 처리해도 외부 전송은 0건입니다.</p>
 {% if changes %}
 <section><h2>예상 처리 {{ changes|length }}건 · 버전 {{ version }}</h2>
 <p>성공하면 조회 결과를 갱신합니다. 불일치는 조회에서 제외하고 오류나 추출 실패가 발생하면 기존 결과를 유지합니다. 보관 한도 초과 시 오래된 원본부터 삭제될 수 있습니다.</p>
 {% for row,result in changes %}
 <div class="entry"><a href="/notifications/{{ row.id }}">원본 #{{ row.id }}</a>
-<dl><dt>기존{% if row.version %} · 버전 {{ row.version }}{% endif %}</dt><dd>{{ statuses.get(row.status,'결과 없음') }} {{ row.previous or '' }}</dd>
+<dl class="box"><dt>기존{% if row.version %} · 버전 {{ row.version }}{% endif %}</dt><dd>{{ statuses.get(row.status,'결과 없음') }} {{ row.previous or '' }}</dd>
 <dt>예상 · {{ statuses[result.status] }}</dt><dd>{% if result.status=='success' %}{% for k,v in result['values'].items() %}{{ k }} = {{ v }}<br>{% endfor %}{% elif result.status=='unmatched' %}조회 제외{% else %}{{ errors.get(result.error,'') }} · 기존 결과 유지{% endif %}</dd></dl></div>
 {% endfor %}
 <form action="/rules/{{ rid }}/past/run" method="post" class="row">{{ csrf() }}
 <input type="hidden" name="token" value="{{ token }}"><a href="/rules">취소</a><button>선택한 원본 재처리</button></form></section>
 {% else %}
-<section><h2>기간 또는 개별 원본 선택</h2>
+<section><h2 class="flex">{{ icon('apps') }}기간 또는 개별 원본 선택</h2>
 <p>이 규칙을 적용하기 전에 저장된 원본이 대상입니다. 이전에 일치하지 않은 원본도 선택할 수 있습니다.</p>
 <form action="/rules/{{ rid }}/past/preview" method="post">{{ csrf() }}
 <input type="hidden" name="revision" value="{{ revision }}">
@@ -23,6 +23,6 @@
 {% for i in items %}<label class="check"><input type="checkbox" name="selected" value="{{ i.id }}">#{{ i.id }} · {{ i.app or '' }} {{ i.title or '' }} · {{ i.stored_at|timestamp }}</label>{% else %}대상 원본이 없습니다.{% endfor %}
 <div class="row">{% if page>1 %}<a href="?revision={{ revision }}&page={{ page-1 }}">이전</a>{% endif %}
 {% if more %}<a href="?revision={{ revision }}&page={{ page+1 }}">다음</a>{% endif %}</div>
-<label>여러 쪽의 원본은 번호를 쉼표로 구분해 입력하세요. 페이지를 옮기면 선택이 초기화됩니다.<input name="numbers"></label></fieldset>
+<label class="sub">여러 쪽의 원본은 번호를 쉼표로 구분해 입력하세요. 페이지를 옮기면 선택이 초기화됩니다.<input name="numbers"></label></fieldset>
 <div class="row"><a href="/rules">취소</a><button>결과 비교</button></div></form></section>
 {% endif %}{% endblock %}
