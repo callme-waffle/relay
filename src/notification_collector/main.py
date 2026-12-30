@@ -7,6 +7,7 @@ from fastapi.templating import Jinja2Templates
 
 from . import (
     auth,
+    dashboard,
     delivery,
     delivery_targets,
     devices,
@@ -74,7 +75,11 @@ def create_app(path, role, *, networks="127.0.0.1/32,::1/128", password_file=Non
         return response
 
     @app.get("/")
-    def home(request: Request):
-        return pages.TemplateResponse(request, "home.html")
+    def home(request: Request, period: str = "1h"):
+        return pages.TemplateResponse(
+            request,
+            "home.html",
+            {"dashboard": dashboard.overview(path, period), "labels": delivery.LABELS},
+        )
 
     return app
