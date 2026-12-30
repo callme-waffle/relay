@@ -1,13 +1,13 @@
 {% extends 'base.html' %}
 {% block title %}전송 연결 · 알림 보관함{% endblock %}
 {% block body %}
-<div class="row"><h1>전송 연결</h1><a href="/deliveries">전송 이력 및 재시도</a></div>
-<section><h2>등록한 수신처</h2>
-{% for t in items %}<a href="/targets?edit={{ t.id }}#editor" class="entry"><strong>{{ t.name }}</strong> · {{ '활성' if t.active else '중지' }} · 규칙 #{{ t.rule_id }} · {{ t.fields }} · 원본 {{ t.originals or '차단' }}</a>{% else %}등록된 수신처가 없습니다.{% endfor %}</section>
+<div class="row"><h1>전송 연결</h1><a class="ctrl" href="/deliveries">전송 이력 및 재시도</a></div>
+<div class="split"><div><section><h2 class="flex">{{ icon('plug') }}등록한 수신처</h2>
+{% for t in items %}<a href="/targets?edit={{ t.id }}#editor" class="entry"><strong>{{ t.name }}</strong> <span class="badge {{ 'off' if not t.active }}">{{ '활성' if t.active else '중지' }}</span> · 규칙 #{{ t.rule_id }} · {{ t.fields }} · 원본 {{ t.originals or '차단' }}</a>{% else %}등록된 수신처가 없습니다.{% endfor %}</section>
 {% if preview %}<section class="notice"><h2>가상 요청 · 저장 및 발송 없음</h2>
 <code>{{ item.method }} {{ item.url }}</code> · 인증 {{ '사용' if item.secret else '없음' }}
 {% for data in preview %}<p>{{ '성공 시' if loop.first else '추출 실패 시 원본 전달 규칙에만 적용' }}</p><pre>{{ data }}</pre>{% endfor %}</section>{% endif %}
-<section id="editor"><h2>{{ '연결 수정' if item.id else '새 전송 연결' }}</h2>
+</div><section id="editor"><h2>{{ '연결 수정' if item.id else '새 전송 연결' }}</h2>
 {% if rules %}<form method="post" action="/targets/save">
 <label>수신처 이름<input name="name" value="{{ item.name }}" required></label>
 {% set label='전송' %}{% include 'consumer.html' %}
@@ -15,10 +15,10 @@
 <label>암호화된 전송 주소<input name="url" type="url" placeholder="https://example.org/receive" value="{{ item.url }}" required></label></div>
 <label>인증 파일 이름 (선택)<input name="secret" placeholder="예시  receiver_a" value="{{ item.secret }}"></label>
 <small>주소나 입력 칸에 인증키를 넣지 마세요. 서버의 전송 전용 폴더에서 해당 파일을 읽습니다.</small>
-<fieldset><legend>추출 실패 시 원본 전달</legend>
+<fieldset><legend class="bad">추출 실패 시 원본 전달</legend>
 <label class="check"><input type="checkbox" name="allow" value="true" {% if item.originals %}checked{% endif %}>이 연결에 한해 아래 항목을 허용합니다</label>
 <label>원본 항목<input name="originals" value="{{ item.originals }}"></label><small>{{ available|join(', ') }} 중 쉼표로 구분</small></fieldset>
 <label class="check"><input type="checkbox" name="active" value="true" {% if item.active %}checked{% endif %}>이후 새로 수신하는 알림 전송</label>
 <div class="row"><a href="/targets">취소</a><button class="secondary" name="preview" value="true">가상 요청 미리보기</button><button>연결 저장</button></div>
-</form>{% else %}<a href="/rules/new">규칙부터 등록하세요.</a>{% endif %}</section>
+</form>{% else %}<a href="/rules/new">규칙부터 등록하세요.</a>{% endif %}</section></div>
 {% endblock %}
