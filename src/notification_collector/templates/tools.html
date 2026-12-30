@@ -1,15 +1,16 @@
 {% extends 'base.html' %}
 {% block title %}조회 도구 · 알림 보관함{% endblock %}
 {% block body %}
-<h1>조회 도구</h1>
+<div class="row heading"><h1>MCP 도구</h1><a href="/tools#editor" class="button">{{ icon('plus') }}새 조회 도구</a></div>
+<p class="sub">MCP는 인공지능 서비스가 허용된 도구를 찾아 호출하는 통신 규약입니다. 사용처별 조회 키로 접근을 관리합니다.</p>
 {% if token %}<section class="notice"><h2>조회 전용 인증키 · 한 번만 표시됩니다</h2><pre>{{ token }}</pre></section>{% endif %}
-<section><h2>접근 권한</h2>
+<div class="split"><div><section id="access"><h2 class="flex">{{ icon('plug') }}플랫폼 접근 권한</h2>
 <form class="filters" action="/tools/keys" method="post">{{ csrf() }}<label>사용처<input name="name" required></label><button>조회 키 발급</button></form>
-{% for k in keys %}<form class="entry row" method="post" action="/tools/keys/{{ k.id }}/revoke">{{ csrf() }}#{{ k.id }} · {{ k.name }} <button class="danger">키 폐기</button></form>{% endfor %}
+{% for k in keys %}<form id="key-{{ k.id }}" class="entry row" method="post" action="/tools/keys/{{ k.id }}/revoke">{{ csrf() }}#{{ k.id }} · {{ k.name }} <details><summary class="bad">키 폐기</summary><p>이 키의 도구 권한이 모두 사라집니다.</p><button class="danger">폐기 확정</button></details></form>{% else %}<p class="muted">등록된 조회 키가 없습니다.</p>{% endfor %}
 </section>
-<section><h2>등록한 도구</h2>
-{% for t in items %}<a href="/tools?edit={{ t.id }}#editor" class="entry"><strong>{{ t.name }}</strong> · {{ '활성' if t.active else '중지' }} · 규칙 #{{ t.rule_id }} · {{ t.fields }} · 허용 키 {{ t.grants|length }}개</a>{% else %}등록된 조회 도구가 없습니다.{% endfor %}</section>
-<section id="editor"><h2>{{ '도구 수정' if item else '새 조회 도구' }}</h2>
+<section><h2 class="flex">{{ icon('tool') }}등록한 도구</h2>
+{% for t in items %}<a href="/tools?edit={{ t.id }}#editor" class="entry"><strong>{{ t.name }}</strong> <span class="badge {{ 'off' if not t.active }}">{{ '활성' if t.active else '중지' }}</span> · 규칙 #{{ t.rule_id }} · {{ t.fields }} · 허용 키 {{ t.grants|length }}개</a>{% else %}등록된 조회 도구가 없습니다.{% endfor %}</section>
+</div><section id="editor"><h2>{{ '도구 수정' if item else '새 조회 도구' }}</h2>
 {% if rules %}<form action="/tools/save" method="post">
 <label>도구 이름<input name="name" value="{{ item.name }}" required pattern="[a-zA-Z0-9_\-]{1,64}" placeholder="영문, 숫자, 밑줄, 붙임표 64자 이내"></label>
 <label>설명<input name="description" value="{{ item.description }}" required></label>
@@ -25,6 +26,6 @@
 <div class="row"><a href="/tools">취소</a><button>도구 저장</button></div></form>
 {% else %}<a href="/rules/new">규칙부터 등록하세요.</a>{% endif %}</section>
 
-<section><h2>최근 조회 · 최대 100건</h2>
-{% for h in history %}<div class="entry">{{ h.created_at|timestamp }} · 키 #{{ h.credential }} · {{ '목록' if h.method=='tools/list' else '호출' }} {% if h.tool %}도구 #{{ h.tool }}{% endif %} · {{ '성공' if h.status=='success' else '거절' }} · {{ h.count }}건</div>{% else %}조회 이력이 없습니다.{% endfor %}</section>
+</div><section><h2>최근 조회 · 최대 100건</h2>
+{% for h in history %}<div class="entry">{{ h.created_at|timestamp }} · 키 #{{ h.credential }} · {{ '목록' if h.method=='tools/list' else '호출' }} {% if h.tool %}도구 #{{ h.tool }}{% endif %} · <span class="badge {{ 'danger' if h.status!='success' }}">{{ '성공' if h.status=='success' else '거절' }}</span> · {{ h.count }}건</div>{% else %}조회 이력이 없습니다.{% endfor %}</section>
 {% endblock %}
