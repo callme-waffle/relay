@@ -27,6 +27,31 @@ Follow the [quick start](../../README.md#quick-start) from the project root. The
 - Before upgrading, stop both services and back up the volume. Rebuild from the same Compose project. Startup updates the database structure. Avoid running different Relay versions against the same data at the same time.
 - Leave both retention limits blank to keep notifications indefinitely. If both are set, the first limit reached triggers cleanup. Size includes stored notifications and extracted results. Removing a notification also removes its linked results and deliveries. Deletions cannot be undone.
 
+## Back up and restore
+
+Run these commands from the project root with the same Compose project and settings used at startup. Finish outstanding deliveries, stop clients and close all query processes first. This creates a private **unencrypted** database snapshot with notifications, credentials used for verification, sessions, permissions and pending work. Protect it like the running server. Allow room for a temporary database copy in the query container.
+
+```sh
+umask 077
+backup_dir=$(mktemp -d "$HOME/relay-backup.XXXXXXXX") &&
+docker compose stop &&
+docker compose run --rm --no-deps -T -v "$PWD/scripts/storage.py:/storage.py:ro" \
+  --entrypoint python query /storage.py backup > "$backup_dir/relay.sqlite3" &&
+printf '%s\n' "$backup_dir"
+```
+
+Only use the file if the command succeeded and printed its directory. Store a protected copy of your deployment settings, including any .env file, certificates, password file and destination secrets, separately. These files and the original device and query keys are outside the database backup. Keep the corresponding Relay version. For backup only, resume with `docker compose start`.
+
+To restore, keep the original stopped. Use a trusted backup, the same version and image, and a new project name with an empty volume. Set `backup_dir` to the printed directory if you changed shells. Prepare the protected files and verify the network, ports and certificate before startup.
+
+```sh
+docker compose -p relay-restore run --rm --no-deps -T \
+  -v "$PWD/scripts/storage.py:/storage.py:ro" \
+  --entrypoint python query /storage.py restore < "$backup_dir/relay.sqlite3"
+```
+
+A failed restore must be investigated **before starting** the services. The importer checks database integrity and references and refuses a nonempty volume. For a drill, block outgoing traffic and use synthetic data. A snapshot may contain pending deliveries, older permissions and records that have since expired or been deleted. Keep the original and restored senders from running together. After checking the destination and permissions, start with `docker compose -p relay-restore up --no-build -d`. Sign in with the account at backup time and verify records, rule versions, access, pending work and duplicate handling. A restored server cannot determine what a receiver accepted after the backup.
+
 ## Connect an iPhone
 
 The local quick start binds both services to the computer's loopback address. On the iPhone, `localhost` points to the phone itself.
