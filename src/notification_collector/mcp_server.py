@@ -8,6 +8,7 @@ import sys
 from .auth import digest
 from .database import connect, initialize, now
 from .retention import DAY
+from .version import VERSION
 
 PROTOCOL = "2025-11-25"
 TOOLS = """SELECT t.* FROM query_tools t JOIN tool_permissions p ON p.tool=t.id
@@ -98,7 +99,7 @@ def dispatch(path, key, message):
                     if version in ("2024-11-05", "2025-03-26", "2025-06-18", PROTOCOL)
                     else PROTOCOL,
                     "capabilities": {"tools": {"listChanged": False}},
-                    "serverInfo": {"name": "notification-collector", "version": "0.2.0"},
+                    "serverInfo": {"name": "notification-collector", "version": VERSION},
                 },
             }
         if method == "ping":
