@@ -31,5 +31,8 @@ jobs:
           .venv/bin/ruff format --check src tests scripts
           docker compose --profile query config --quiet
           docker compose -f compose.yaml -f compose.delivery.yaml config --quiet
+          docker compose --profile query -f compose.yaml -f compose.build.yaml -f compose.delivery.yaml config --quiet
+          RELAY_VERSION=0.3.0 docker compose --profile query config --format json |
+            jq -e '(.services | length == 3) and all(.services[]; .image == "ghcr.io/callme-waffle/relay:0.3.0" and (has("build") | not))'
       - name: Run the full suite with synthetic notifications
         run: .venv/bin/python -m pytest -q
