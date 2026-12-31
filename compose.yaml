@@ -1,6 +1,5 @@
 x-server: &server
-  build: .
-  image: notification-collector:local
+  image: ghcr.io/callme-waffle/relay:${RELAY_VERSION:-latest}
   volumes:
     - storage:/data
     - ${CERT_DIR:-./private/tls}:/tls:ro
@@ -30,6 +29,7 @@ services:
     profiles: ["query"]
     entrypoint: ["python", "-m", "notification_collector.mcp_server"]
     network_mode: none
+    pull_policy: never
     volumes:
       - storage:/data
 

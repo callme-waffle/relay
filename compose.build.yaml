@@ -1,0 +1,13 @@
+# Build once via admin. All roles share the same project-local image.
+x-local: &local
+  image: ${COMPOSE_PROJECT_NAME}-relay:local
+  pull_policy: never
+
+services:
+  admin:
+    <<: *local
+    build: .
+  ingest:
+    <<: *local
+  query:
+    <<: *local
