@@ -34,6 +34,9 @@ jobs:
 
   image:
     needs: [target, tests]
+    permissions:
+      contents: write
+      packages: write
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
@@ -42,6 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: docker/setup-docker-action@73d4724fbf5a35e09681793722cf06186c27f833 # v5.8.0
         with:
@@ -57,3 +61,10 @@ jobs:
             --tag "$IMAGE:$VERSION" .
       - name: Test both platforms before publishing
         run: sh scripts/check-image.sh "$IMAGE:$VERSION" "$VERSION" "$GITHUB_SHA"
+      - name: Publish tested image and generate release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          python3 -m scripts.publish
