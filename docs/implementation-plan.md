@@ -4,7 +4,7 @@
 
 첫 출시 계획(M1~M5)은 5개 단계, 22개 기능 단위, 59개 세부 작업으로 구성합니다. M4는 기존 기능 9개 작업에 관리 화면 정정 16개, 수집 개선 2개 작업을 더해 총 7개 기능 단위, 27개 세부 작업으로 진행합니다. [M4 종료 보고](m4/M4-completion-report.md)에 S1~S7의 로컬 검증 결과와 미검증 항목을 구분합니다. [시안 검수 기록](m4/design/comparison.md)에서 원본과 구현을 대조할 수 있습니다.
 
-**후속 제안** — [이슈 #3](https://github.com/callme-waffle/relay/issues/3)의 [관리형 쿠버네티스 배포 계획(M6~M10)](eks-implementation-plan.md)은 기존 번호를 이어 사용합니다. [M6 시작 프롬프트](m5/M6-start-prompt.md)에서 첫 세션의 범위와 검증 방법을 확인하세요. M5의 남은 출시 검증은 별도로 추적합니다.
+**후속 제안** — [이슈 #3](https://github.com/callme-waffle/relay/issues/3)에서 애플리케이션의 분산 처리 범위만 [M6 계획](eks-implementation-plan.md)으로 이어갑니다. [M6 시작 프롬프트](m5/M6-start-prompt.md)에서 작업 범위와 검증 방법을 확인하세요.
 
 ## 1. 범위와 결정 사항
 
