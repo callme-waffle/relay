@@ -6,7 +6,7 @@
 
 ## Local setup
 
-Follow the [quick start](../../README.md#quick-start) from the project root. The current console is in Korean. These labels will help you find your way around.
+Follow the [quick start](../../README.md#quick-start) from the project root. The current console is in Korean. Before the first public release, follow [Build from source](#build-from-source) after initial setup. These labels will help you find your way around.
 
 | Console label | What you can do |
 |---|---|
@@ -24,8 +24,37 @@ Follow the [quick start](../../README.md#quick-start) from the project root. The
 - Run `sh scripts/prepare-local.sh` once per fresh installation. It refuses to overwrite an existing password or certificate directory. Changing the password file after initialization does not reset the account.
 - Check the local login page with `curl -fsS --cacert private/tls/cert.pem https://127.0.0.1:8443/login`. The generated certificate covers localhost and 127.0.0.1 for 30 days. Browsers may warn about its issuer.
 - The two services share a SQLite database in the Compose `storage` volume. Use `docker compose stop` and `docker compose start` to pause and resume them. Keep that volume. Deleting it removes notifications, rules, and account settings.
-- Before upgrading, stop both services and back up the volume. Rebuild from the same Compose project. Startup updates the database structure. Avoid running different Relay versions against the same data at the same time.
 - Leave both retention limits blank to keep notifications indefinitely. If both are set, the first limit reached triggers cleanup. Size includes stored notifications and extracted results. Removing a notification also removes its linked results and deliveries. Deletions cannot be undone.
+
+## Image versions and source builds
+
+The three roles use the same image, `ghcr.io/callme-waffle/relay`. The default tag is `latest`, starting with the first general build (0.3.0). Release candidates such as `1.0.0-rc.1` require an explicit tag. Check [published releases](https://github.com/callme-waffle/relay/releases) and package visibility before installing. To pin an available version, set `RELAY_VERSION=0.3.0` in the project’s .env file. Omit the Git tag’s initial `v`. The query container reuses the local image, so install admin and ingest first.
+
+### Build from source
+
+Before the first public image is available, or to test a checkout, run the setup script once as described above, then use these commands in place of the default startup command. Admin builds the shared local image.
+
+```sh
+export COMPOSE_FILE=compose.yaml:compose.build.yaml
+docker compose build admin
+docker compose up --no-build --detach
+docker compose ps
+```
+
+Keep the same COMPOSE_FILE setting in every shell that manages this installation. To switch to published images, back up first, then unset COMPOSE_FILE and follow the upgrade steps. With outbound credentials, append `:compose.delivery.yaml` to the file list. When passing explicit `-f` options, include all files in order.
+
+### Upgrade or roll back
+
+Record the current version and image digest. Before changing versions, [stop and back up](#back-up-and-restore) with the current configuration. Keep the same project name and volume. Select the new version in .env and use the matching release’s configuration files. With published images, run the following commands and check login, receipt history and a test lookup.
+
+```sh
+docker compose config --quiet
+docker compose pull admin ingest
+docker compose up --no-build --pull never --detach
+docker compose ps
+```
+
+Startup may upgrade the database. Keep different versions off the same volume. To roll back, stop the new installation and restore a pre-upgrade backup with the previous pinned version in a separate empty volume. Check for deliveries since the snapshot before resuming. For Kubernetes, set the same image tag or digest on both containers and keep the database on one host.
 
 ## Back up and restore
 
@@ -44,13 +73,15 @@ Only use the file if the command succeeded and printed its directory. Store a pr
 
 To restore, keep the original stopped. Use a trusted backup, the same version and image, and a new project name with an empty volume. Set `backup_dir` to the printed directory if you changed shells. Prepare the protected files and verify the network, ports and certificate before startup.
 
+Source builds use a project-specific image name. From the matching source version, run `docker compose -p relay-restore build admin` before restoring.
+
 ```sh
 docker compose -p relay-restore run --rm --no-deps -T \
   -v "$PWD/scripts/storage.py:/storage.py:ro" \
   --entrypoint python query /storage.py restore < "$backup_dir/relay.sqlite3"
 ```
 
-A failed restore must be investigated **before starting** the services. The importer checks database integrity and references and refuses a nonempty volume. For a drill, block outgoing traffic and use synthetic data. A snapshot may contain pending deliveries, older permissions and records that have since expired or been deleted. Keep the original and restored senders from running together. After checking the destination and permissions, start with `docker compose -p relay-restore up --no-build -d`. Sign in with the account at backup time and verify records, rule versions, access, pending work and duplicate handling. A restored server cannot determine what a receiver accepted after the backup.
+A failed restore must be investigated **before starting** the services. The importer checks database integrity and references and refuses a nonempty volume. For a drill, block outgoing traffic and use synthetic data. A snapshot may contain pending deliveries, older permissions and records that have since expired or been deleted. Keep the original and restored senders from running together. After checking the destination and permissions, start with `docker compose -p relay-restore up --no-build --pull never -d`. Sign in with the account at backup time and verify records, rule versions, access, pending work and duplicate handling. A restored server cannot determine what a receiver accepted after the backup.
 
 ## Connect an iPhone
 

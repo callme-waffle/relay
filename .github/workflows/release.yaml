@@ -1,0 +1,70 @@
+name: Publish Relay
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay-image-publication
+  queue: max
+
+jobs:
+  target:
+    if: github.repository == 'callme-waffle/relay' && github.event.created && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: validate
+        run: |
+          version=$(python3 scripts/release.py "$GITHUB_REF_NAME")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: target
+    uses: ./.github/workflows/ci.yaml
+
+  image:
+    needs: [target, tests]
+    permissions:
+      contents: write
+      packages: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      VERSION: ${{ needs.target.outputs.version }}
+      IMAGE: ghcr.io/callme-waffle/relay
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: docker/setup-docker-action@73d4724fbf5a35e09681793722cf06186c27f833 # v5.8.0
+        with:
+          daemon-config: |
+            {"features": {"containerd-snapshotter": true}}
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - name: Build one local multi-platform image
+        run: |
+          docker buildx build --platform linux/amd64,linux/arm64 --load --provenance=false \
+            --build-arg VERSION="$VERSION" --build-arg REVISION="$GITHUB_SHA" \
+            --tag "$IMAGE:$VERSION" .
+      - name: Test both platforms before publishing
+        run: sh scripts/check-image.sh "$IMAGE:$VERSION" "$VERSION" "$GITHUB_SHA"
+      - name: Publish tested image and generate release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          python3 -m scripts.publish

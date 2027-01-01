@@ -10,6 +10,7 @@ from test_tools import setup_tools
 from notification_collector.database import connect
 from notification_collector.mcp_server import dispatch
 from notification_collector.processing import step
+from notification_collector.version import VERSION
 
 
 def message(method, **params):
@@ -51,6 +52,7 @@ def test_stdio(authenticated_environment):
     )
     init, discovery, a, b = map(json.loads, p.stdout.splitlines())
     assert init["result"]["protocolVersion"] == "2025-11-25"
+    assert init["result"]["serverInfo"]["version"] == VERSION
     assert [t["name"] for t in discovery["result"]["tools"]] == ["lookup", "summary"]
     assert [json.loads(r["result"]["content"][0]["text"]) for r in (a, b)] == [
         [{"number": "42"}],

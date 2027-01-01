@@ -32,11 +32,11 @@ cd relay
 
 ```sh
 sh scripts/prepare-local.sh
-docker compose up --build --detach
+docker compose up --detach
 docker compose ps
 ```
 
-Run the first command only once. It creates an initial admin password and a 30-day local test certificate under `private/`. The first build needs internet access to download dependencies.
+Run the first command only once. It creates an initial admin password and a 30-day local test certificate under `private/`. Compose downloads `ghcr.io/callme-waffle/relay:latest`. For a pinned version or before the first public image is available, see [Image versions and source builds](docs/guide/usage.md#image-versions-and-source-builds).
 
 ### 3. Register a device
 

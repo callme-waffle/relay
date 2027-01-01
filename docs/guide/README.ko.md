@@ -32,11 +32,11 @@ cd relay
 
 ```sh
 sh scripts/prepare-local.sh
-docker compose up --build --detach
+docker compose up --detach
 docker compose ps
 ```
 
-첫 번째 명령은 최초 설치 때 한 번만 실행합니다. 관리자 암호와 30일간 유효한 로컬 시험용 인증서가 `private/` 폴더에 생성됩니다. 첫 빌드에는 인터넷 연결이 필요합니다.
+첫 번째 명령은 최초 설치 때 한 번만 실행합니다. 관리자 암호와 30일간 유효한 로컬 시험용 인증서가 `private/` 폴더에 생성됩니다. Compose가 `ghcr.io/callme-waffle/relay:latest` 이미지를 내려받습니다. 특정 버전을 고정하거나 첫 공개 이미지 발행 전에 설치하려면 [이미지 버전과 로컬 빌드](usage.ko.md#이미지-버전과-로컬-빌드)를 참고하세요.
 
 ### 3. 관리 화면 열기
 
