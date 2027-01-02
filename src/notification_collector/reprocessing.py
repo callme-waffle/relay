@@ -5,7 +5,7 @@ from collections import Counter
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .database import connect, now
+from .database import claim_lock, clock, connect, now, shared
 from .ingestion import canonical
 from .notifications import DAY, midnight
 from .retention import candidates, current, delete_rows, session
@@ -197,18 +197,19 @@ def retry(request: Request, rid: int, bid: int):
 def step(path):
     due = """SELECT batch,notification_id FROM reprocess_items WHERE status IN ('pending','running')
         AND available_at<=? ORDER BY batch,notification_id LIMIT 1"""
-    with connect(path) as db:
-        if not db.execute(due, (now(),)).fetchone():
-            return False
+    if not shared(path):
+        with connect(path) as db:
+            if not db.execute(due, (now(),)).fetchone():
+                return False
     with connect(path, write=True) as db:
-        item = db.execute(due, (now(),)).fetchone()
+        item = db.execute(due + claim_lock(db), (clock(db, now),)).fetchone()
         if not item:
             return False
         bid, nid = item
         attempt = db.execute(
             """UPDATE reprocess_items SET status='running',attempts=attempts+1,
           available_at=? WHERE batch=? AND notification_id=? RETURNING attempts""",
-            (now() + 60_000_000, bid, nid),
+            (clock(db, now) + 60_000_000, bid, nid),
         ).fetchone()[0]
         rid, version, definition, payload = db.execute(
             """SELECT b.rule_id,b.version,v.definition,n.payload
@@ -223,6 +224,14 @@ def step(path):
     except Exception:  # noqa: BLE001 - isolate each rule without logging its inputs
         result = {"status": "error", "error": "engine_error"}
     with connect(path, write=True) as db:
+        lease = db.execute(
+            """SELECT available_at FROM reprocess_items
+               WHERE batch=? AND notification_id=? AND status='running' AND attempts=?"""
+            + claim_lock(db),
+            (bid, nid, attempt),
+        ).fetchone()
+        if not lease or lease[0] <= clock(db, now):
+            return True
         if db.execute(
             """SELECT 1 FROM current_results WHERE notification_id=? AND rule_id=?
             AND (version>? OR (version=? AND batch>?))""",

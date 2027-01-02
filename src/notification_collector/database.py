@@ -171,6 +171,22 @@ def lock_retention(db, *, reading=False):
             db.execute("SELECT pg_advisory_xact_lock(61002)")
 
 
+def clock(db, local):
+    """Read the authority's wall clock, including time spent waiting for locks."""
+    if isinstance(db, postgres.Connection):
+        return db.execute(
+            "SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint"
+        ).fetchone()[0]
+    return local()
+
+
+def claim_lock(db, *, delivery=False):
+    if isinstance(db, postgres.Connection):
+        # Do not lock recipient, rule or original rows in the delivery join.
+        return " FOR UPDATE OF j SKIP LOCKED" if delivery else " FOR UPDATE SKIP LOCKED"
+    return ""
+
+
 def now():
     return time_ns() // 1000  # UTC microseconds
 

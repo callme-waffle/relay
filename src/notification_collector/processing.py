@@ -4,7 +4,7 @@ import asyncio
 import json
 import logging
 
-from .database import ERRORS, OPERATIONAL_ERRORS, connect, now
+from .database import ERRORS, OPERATIONAL_ERRORS, claim_lock, clock, connect, now, shared
 from .ingestion import canonical
 from .retention import candidates, current, delete_rows
 from .rule_policy import process
@@ -18,27 +18,30 @@ DUE = """SELECT * FROM jobs WHERE source='new' AND status IN ('pending','running
 
 
 def claim(path):
-    with connect(path) as db:
-        if not db.execute(DUE, (now(),)).fetchone():
-            return None
+    if not shared(path):
+        with connect(path) as db:
+            if not db.execute(DUE, (now(),)).fetchone():
+                return None
     with connect(path, write=True) as db:
-        job = db.execute(DUE, (now(),)).fetchone()
+        job = db.execute(DUE + claim_lock(db), (clock(db, now),)).fetchone()
         if not job:
             return None
         nid = job["notification_id"]
         attempt = job["attempts"] + 1
         db.execute(
             "UPDATE jobs SET status='running',attempts=?,available_at=? WHERE notification_id=?",
-            (attempt, now() + LEASE, nid),
+            (attempt, clock(db, now) + LEASE, nid),
         )
         return nid, attempt, json.loads(job["rule_versions"])
 
 
 def owned(db, nid, attempt):
-    return db.execute(
-        "SELECT 1 FROM jobs WHERE notification_id=? AND attempts=? AND status='running'",
+    row = db.execute(
+        "SELECT available_at FROM jobs WHERE notification_id=? AND attempts=? AND status='running'"
+        + claim_lock(db),
         (nid, attempt),
     ).fetchone()
+    return row is not None and row[0] > clock(db, now)
 
 
 def save_run(db, nid, rid, version, result):
@@ -83,7 +86,7 @@ def run_job(path, nid, attempt, versions):
             definition = db.execute(
                 "SELECT definition FROM rule_versions WHERE rule_id=? AND version=?", (rid, version)
             ).fetchone()[0]
-        # No SQLite lock during execution. A later claim invalidates this attempt.
+        # No database lock during execution. A later claim invalidates this attempt.
         if attempt > MAX_ATTEMPTS:
             result = {"status": "error", "error": "interrupted"}
         else:
@@ -101,7 +104,8 @@ def run_job(path, nid, attempt, versions):
             else:
                 save_run(db, nid, rid, version, result)
             db.execute(
-                "UPDATE jobs SET available_at=? WHERE notification_id=?", (now() + LEASE, nid)
+                "UPDATE jobs SET available_at=? WHERE notification_id=?",
+                (clock(db, now) + LEASE, nid),
             )
     with connect(path, write=True) as db:
         if not owned(db, nid, attempt):
@@ -110,7 +114,7 @@ def run_job(path, nid, attempt, versions):
             "SELECT 1 FROM rule_runs WHERE notification_id=? AND status='error'", (nid,)
         ).fetchone()
         status = "pending" if retry else "failed" if failed else "completed"
-        due = now() + DELAYS[attempt - 1] if retry else 0
+        due = clock(db, now) + DELAYS[attempt - 1] if retry else 0
         db.execute(
             "UPDATE jobs SET status=?,available_at=? WHERE notification_id=?", (status, due, nid)
         )
@@ -129,7 +133,7 @@ def step(path):
                 if owned(db, nid, attempt):
                     db.execute(
                         "UPDATE jobs SET status='pending',available_at=? WHERE notification_id=?",
-                        (now() + DELAYS[attempt - 1], nid),
+                        (clock(db, now) + DELAYS[attempt - 1], nid),
                     )
         raise
     return True
