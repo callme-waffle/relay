@@ -1,7 +1,6 @@
 import asyncio
 import logging
 import secrets
-from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 from fastapi import APIRouter, Form, Request
@@ -185,22 +184,3 @@ async def periodic(path, stop):
             await asyncio.wait_for(stop.wait(), timeout=INTERVAL)
         except TimeoutError:
             await asyncio.to_thread(cleanup_after_write, path)
-
-
-@asynccontextmanager
-async def lifespan(app):
-    await asyncio.to_thread(cleanup, app.state.db)
-    stop = asyncio.Event()
-    tasks = []
-    if app.state.role == "ingest":
-        from .delivery import sender
-        from .processing import worker
-
-        tasks = [
-            asyncio.create_task(f(app.state.db, stop)) for f in (periodic, worker, sender, sender)
-        ]
-    try:
-        yield
-    finally:
-        stop.set()
-        await asyncio.gather(*tasks)

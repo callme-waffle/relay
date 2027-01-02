@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Form, HTTPException, Request
@@ -25,12 +27,25 @@ from .database import connect, initialize
 ROOT = Path(__file__).parent
 
 
+@asynccontextmanager
+async def lifespan(app):
+    if app.state.role == "ingest":
+        from .worker import background
+
+        async with background(app.state.db):
+            yield
+    else:
+        if app.state.role == "admin":
+            await asyncio.to_thread(retention.cleanup, app.state.db)
+        yield
+
+
 def create_app(path, role, *, networks="127.0.0.1/32,::1/128", password_file=None):
     initialize(path)
-    app = FastAPI(openapi_url=None, lifespan=retention.lifespan)
+    app = FastAPI(openapi_url=None, lifespan=lifespan)
     app.state.role = role
     app.state.db = path
-    if role == "ingest":
+    if role in ("ingest", "ingest-only"):
         app.include_router(ingestion.router)
         return app
     if role != "admin":

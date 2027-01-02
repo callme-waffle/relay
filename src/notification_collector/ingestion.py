@@ -73,7 +73,7 @@ def record_receipt(db, device, instant, status, code, nid=None):
     )
 
 
-def store(path, token_digest, delivery_id, payload, size):
+def store(path, token_digest, delivery_id, payload, size, *, cleanup=True):
     with connect(path, write=True) as db:
         # Exclude deletion through the tombstone check and freeze the configuration
         # through capture. Only receipts for the same device need to wait on each other.
@@ -114,7 +114,7 @@ def store(path, token_digest, delivery_id, payload, size):
             capture(db, nid, instant)
             status, code = "accepted", 201
         record_receipt(db, device, instant, status, code, nid)
-    if status == "accepted":
+    if cleanup and status == "accepted":
         cleanup_after_write(path)
     return JSONResponse(
         {"status": status, "notification_id": nid, "delivery_id": delivery_id}, code
@@ -143,4 +143,6 @@ async def receive(request: Request):
     except (ValueError, RecursionError):
         await run_in_threadpool(record_invalid, path, key, 422)
         raise HTTPException(422, "알림 항목을 확인해 주세요.") from None
-    return await run_in_threadpool(store, path, key, *values)
+    return await run_in_threadpool(
+        store, path, key, *values, cleanup=request.app.state.role == "ingest"
+    )
