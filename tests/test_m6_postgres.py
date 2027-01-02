@@ -202,3 +202,95 @@ def test_claim_once_and_retry_only_after_confirmation(path, admin):
     assert delivery.claim(path)["attempt"] == 2
     assert not delivery.claim(path)
     assert admin.post(retry, data=dict(args, confirm=True)).status_code == 409
+
+
+def paused_cleanup(path, deleted):
+    import time
+
+    from notification_collector import retention
+
+    delete = retention.delete_rows
+
+    def pause(*args):
+        delete(*args)
+        deleted.set()
+        time.sleep(30)
+
+    retention.delete_rows = pause
+    retention.cleanup(path)
+
+
+def test_cleanup_crash_releases_lock(path, admin):
+    import time
+
+    from notification_collector.retention import cleanup
+
+    c = local(path)
+    original(c, 1)
+    with connect(path, write=True) as db:
+        db.execute("UPDATE retention SET capacity=1")
+    ctx = multiprocessing.get_context("spawn")
+    deleted = ctx.Event()
+    owner = ctx.Process(target=paused_cleanup, args=(path, deleted))
+    other = ctx.Process(target=cleanup, args=(path,))
+    owner.start()
+    try:
+        assert deleted.wait(10)
+        other.start()
+        deadline = time.monotonic() + 10
+        while True:
+            with connect(path) as db:
+                if db.execute("""SELECT 1 FROM pg_locks WHERE locktype='advisory'
+                               AND objid=61002 AND NOT granted""").fetchone():
+                    break
+            assert time.monotonic() < deadline
+            time.sleep(0.05)
+        with connect(path) as db:
+            assert db.execute("SELECT count(*) FROM notifications").fetchone()[0] == 1
+    finally:
+        owner.kill()
+        owner.join(5)
+        if other.pid:
+            other.join(10)
+            if other.is_alive():
+                other.kill()
+                other.join()
+    assert other.exitcode == 0
+    with connect(path) as db:
+        assert db.execute("SELECT count(*) FROM notifications").fetchone()[0] == 0
+        assert db.execute("SELECT count(*) FROM deleted_deliveries").fetchone()[0] == 1
+    assert c.post("/notifications", json={"delivery_id": "1", "body": "retry"}).status_code == 410
+
+
+@pytest.mark.parametrize("past", [False, True])
+def test_cleanup_while_computing(path, admin, monkeypatch, past):
+    from conftest import apply
+    from test_past import queue
+
+    from notification_collector import reprocessing
+
+    activate(admin)
+    original(local(path), 1)
+    module = processing
+    if past:
+        assert processing.step(path)
+        activate(admin, rid=1, revision=1)
+        queue(admin, 2, "1")
+        module = reprocessing
+
+    def remove(*args, **kwargs):
+        apply(admin, capacity=1)
+        return {"status": "success", "values": {"number": "late"}}
+
+    monkeypatch.setattr(module, "process", remove)
+    assert module.step(path)
+    with connect(path) as db:
+        for table in (
+            "notifications",
+            "current_results",
+            "jobs",
+            "reprocess_items",
+            "delivery_jobs",
+        ):
+            assert not db.execute(f"SELECT 1 FROM {table}").fetchall()
+    assert admin.get("/notifications/1").status_code == 404
