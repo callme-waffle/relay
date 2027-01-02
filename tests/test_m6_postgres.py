@@ -108,3 +108,66 @@ def test_receipt_rollback(path, admin):
             assert db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0
         db.execute("ALTER TABLE jobs DROP CONSTRAINT stop")
     original(device, 1)
+
+
+@pytest.mark.parametrize("past", [False, True])
+def test_expiration_and_takeover(path, admin, monkeypatch, past):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from test_past import queue
+
+    from notification_collector import reprocessing
+
+    activate(admin)
+    original(local(path), 1)
+    module, table = processing, "jobs"
+    if past:
+        assert processing.step(path)
+        activate(admin, rid=1, revision=1)
+        queue(admin, 2, "1")
+        module, table = reprocessing, "reprocess_items"
+    start = Event()
+    finish = Event()
+    actual = module.process
+
+    def slow(*args, **kwargs):
+        start.set()
+        finish.wait(10)
+        return {"status": "success", "values": {"number": "stale"}}
+
+    monkeypatch.setattr(module, "process", slow)
+    with ThreadPoolExecutor(2) as pool:
+        task = pool.submit(module.step, path)
+        try:
+            assert start.wait(5)
+            assert not module.step(path)
+            with connect(path, write=True) as db:
+                db.execute(f"UPDATE {table} SET available_at=0")
+            monkeypatch.setattr(module, "process", actual)
+            assert module.step(path)
+        finally:
+            finish.set()
+        assert task.result()
+    with connect(path) as db:
+        assert db.execute(f"SELECT attempts FROM {table}").fetchone()[0] == 2
+        assert db.execute("SELECT payload FROM current_results").fetchall() == [
+            ('{"number":"42"}',)
+        ]
+        assert db.execute("SELECT count(*) FROM rule_runs").fetchone()[0] == 1
+
+
+def test_expired_without_successor(path, admin, monkeypatch):
+    activate(admin)
+    original(local(path), 1)
+
+    def expire(*args, **kwargs):
+        with connect(path, write=True) as db:
+            db.execute("UPDATE jobs SET available_at=0")
+        return {"status": "success", "values": {"number": "late"}}
+
+    monkeypatch.setattr(processing, "process", expire)
+    assert processing.step(path)
+    with connect(path) as db:
+        assert not db.execute("SELECT * FROM rule_runs").fetchall()
+    assert processing.claim(path)[1] == 2
