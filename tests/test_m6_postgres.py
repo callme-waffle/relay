@@ -171,3 +171,34 @@ def test_expired_without_successor(path, admin, monkeypatch):
     with connect(path) as db:
         assert not db.execute("SELECT * FROM rule_runs").fetchall()
     assert processing.claim(path)[1] == 2
+
+
+def test_claim_once_and_retry_only_after_confirmation(path, admin):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from test_delivery import target
+
+    from notification_collector import delivery
+
+    activate(admin)
+    for name in ("east", "west"):
+        target(admin, name)
+    original(local(path), 1)
+    assert processing.step(path)
+    with ThreadPoolExecutor(6) as pool:
+        jobs = [job for job in pool.map(delivery.claim, [path] * 6) if job]
+    assert sorted(job["id"] for job in jobs) == [1, 2]
+    with connect(path, write=True) as db:
+        db.execute("UPDATE delivery_jobs SET updated=0")
+    with ThreadPoolExecutor(4) as pool:
+        assert not any(pool.map(delivery.claim, [path] * 4))
+    with connect(path) as db:
+        for table in ("delivery_jobs", "delivery_attempts"):
+            assert db.execute(f"SELECT status FROM {table}").fetchall() == [("uncertain",)] * 2
+    retry = "/deliveries/1/retry"
+    args = {"csrf": admin.csrf, "attempt": 1}
+    assert admin.post(retry, data=args).status_code == 409
+    assert admin.post(retry, data=dict(args, confirm=True)).status_code == 303
+    assert delivery.claim(path)["attempt"] == 2
+    assert not delivery.claim(path)
+    assert admin.post(retry, data=dict(args, confirm=True)).status_code == 409
