@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from .auth import digest
-from .database import connect, now
+from .database import connect, lock_configuration, lock_retention, now, shared
 from .retention import cleanup_after_write, delivery_digest
 
 router = APIRouter()
@@ -51,9 +51,11 @@ def parse(raw):
     return data["delivery_id"], payload, len(payload.encode())
 
 
-def authenticate(db, token_digest):
+def authenticate(db, token_digest, *, lock=False):
     device = db.execute(
-        "SELECT id FROM devices WHERE token_digest=? AND revoked_at IS NULL", (token_digest,)
+        "SELECT id FROM devices WHERE token_digest=? AND revoked_at IS NULL"
+        + (" FOR UPDATE" if lock else ""),
+        (token_digest,),
     ).fetchone()
     if not device:
         raise HTTPException(401, "기기 인증 실패")
@@ -73,7 +75,11 @@ def record_receipt(db, device, instant, status, code, nid=None):
 
 def store(path, token_digest, delivery_id, payload, size):
     with connect(path, write=True) as db:
-        device = authenticate(db, token_digest)
+        # Exclude deletion through the tombstone check and freeze the configuration
+        # through capture. Only receipts for the same device need to wait on each other.
+        lock_retention(db, reading=True)
+        lock_configuration(db, reading=True)
+        device = authenticate(db, token_digest, lock=shared(path))
         instant = now()
         key = (device, delivery_id)
         if db.execute(

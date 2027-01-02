@@ -154,6 +154,23 @@ def shared(path):
     return isinstance(path, str) and path.startswith(("postgresql://", "postgres://"))
 
 
+def lock_configuration(db, *, reading=False):
+    # Receipts share this lock. An edit also changes the past-selection boundary.
+    if isinstance(db, postgres.Connection):
+        if reading:
+            db.execute("SELECT pg_advisory_xact_lock_shared(61003)")
+        else:
+            db.execute("SELECT pg_advisory_xact_lock(61003)")
+
+
+def lock_retention(db, *, reading=False):
+    if isinstance(db, postgres.Connection):
+        if reading:
+            db.execute("SELECT pg_advisory_xact_lock_shared(61002)")
+        else:
+            db.execute("SELECT pg_advisory_xact_lock(61002)")
+
+
 def now():
     return time_ns() // 1000  # UTC microseconds
 

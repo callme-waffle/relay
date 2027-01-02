@@ -6,7 +6,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .connections import rule_options, split, valid_fields
-from .database import INTEGRITY_ERRORS, connect
+from .database import INTEGRITY_ERRORS, connect, lock_configuration
 from .rule_engine import FIELDS
 
 router = APIRouter(prefix="/targets")
@@ -91,6 +91,8 @@ def save(
     ):
         raise HTTPException(400, "전송 방식, 인증 파일 이름과 원본 허용 항목을 확인하세요.")
     with connect(request.app.state.db, write=not preview) as db:
+        if not preview:
+            lock_configuration(db)
         if not valid_fields(db, rid, cols):
             raise HTTPException(400, "규칙에 정의한 추출 항목을 선택하세요.")
         if not preview:

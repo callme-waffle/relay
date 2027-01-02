@@ -8,7 +8,7 @@ from fastapi.responses import RedirectResponse
 
 from .auth import digest
 from .connections import rule_options, split, valid_fields
-from .database import INTEGRITY_ERRORS, connect, now
+from .database import INTEGRITY_ERRORS, connect, lock_configuration, now
 
 router = APIRouter(prefix="/tools")
 
@@ -58,6 +58,7 @@ def issue(request: Request, name: str = Form(...)):
         raise HTTPException(400, "이름을 입력해 주세요.")
     token = secrets.token_urlsafe(32)
     with connect(request.app.state.db, write=True) as db:
+        lock_configuration(db)
         db.execute(
             "INSERT INTO query_credentials(name,digest,created_at) VALUES(?,?,?)",
             (name.strip(), digest(token), now()),
@@ -68,6 +69,7 @@ def issue(request: Request, name: str = Form(...)):
 @router.post("/keys/{kid}/revoke")
 def revoke(request: Request, kid: int):
     with connect(request.app.state.db, write=True) as db:
+        lock_configuration(db)
         db.execute("UPDATE query_credentials SET digest=NULL WHERE id=?", (kid,))
         db.execute("DELETE FROM tool_permissions WHERE credential=?", (kid,))
     return RedirectResponse("/tools", 303)
@@ -97,6 +99,7 @@ def save(
     ):
         raise HTTPException(400, "도구 이름, 설명과 조건을 확인해 주세요.")
     with connect(request.app.state.db, write=True) as db:
+        lock_configuration(db)
         if not cols or not valid_fields(db, rid, cols + ([filter_field] if filter_field else [])):
             raise HTTPException(400, "규칙에 있는 추출 이름만 지정하세요.")
         if set(grants) - {
