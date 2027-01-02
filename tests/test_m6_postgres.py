@@ -73,3 +73,38 @@ def test_shared_console_and_queries(path, admin):
         "/deliveries",
     ):
         assert admin.get(page).status_code == 200
+
+
+def test_concurrent_receipt_and_frozen_version(path, admin):
+    from concurrent.futures import ThreadPoolExecutor
+
+    activate(admin)
+    device = local(path)
+    data = {"delivery_id": "same", "title": "안내", "body": "번호 42"}
+    with ThreadPoolExecutor(6) as pool:
+        results = list(pool.map(lambda _: device.post("/notifications", json=data), range(6)))
+    assert sorted(r.status_code for r in results) == [200] * 5 + [201]
+    assert len({r.json()["notification_id"] for r in results}) == 1
+    assert device.post("/notifications", json=dict(data, body="changed")).status_code == 409
+    activate(admin, rid=1, revision=1, pattern="different")
+    assert processing.step(path)
+    with connect(path) as db:
+        assert db.execute("SELECT rule_versions FROM jobs").fetchall() == [("[[1,1]]",)]
+        assert db.execute("SELECT version,status FROM rule_runs").fetchall() == [(1, "success")]
+    original(local(path), "same")
+
+
+def test_receipt_rollback(path, admin):
+    import psycopg
+
+    activate(admin)
+    device = local(path)
+    with connect(path, write=True) as db:
+        db.execute("ALTER TABLE jobs ADD CONSTRAINT stop CHECK (false)")
+    with pytest.raises(psycopg.errors.CheckViolation):
+        original(device, 1)
+    with connect(path, write=True) as db:
+        for table in ("notifications", "jobs", "receipt_log", "delivery_jobs"):
+            assert db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0
+        db.execute("ALTER TABLE jobs DROP CONSTRAINT stop")
+    original(device, 1)
