@@ -33,3 +33,41 @@ def test_boot_and_restart(tmp_path, path):
 def test_ingest_has_no_console(ingest):
     assert ingest.get("/login").status_code == 404
     assert ingest.get("/openapi.json").status_code == 404
+
+
+def test_ingest_only_then_standalone_worker(path, admin, tmp_path):
+    import os
+    import subprocess
+    import sys
+    import time
+
+    from conftest import register
+    from test_past import activate, original
+
+    from notification_collector.database import connect
+
+    activate(admin)
+    with client(create_app(path, "ingest-only")) as device:
+        device.headers.update(register(path))
+        original(device, 1)
+        assert device.get("/login").status_code == 404
+        time.sleep(0.6)
+        with connect(path) as db:
+            assert db.execute("SELECT status,attempts FROM jobs").fetchone()[:] == ("pending", 0)
+            assert not db.execute("SELECT * FROM rule_runs").fetchall()
+        env = dict(os.environ, COLLECTOR_DB=str(path), PYTHONPATH="src", CERT_DIR=str(tmp_path))
+        worker = subprocess.Popen(
+            [sys.executable, "-m", "notification_collector", "worker"], env=env
+        )
+        try:
+            deadline = time.monotonic() + 10
+            while True:
+                with connect(path) as db:
+                    if db.execute("SELECT status FROM jobs").fetchone()[0] == "completed":
+                        break
+                assert worker.poll() is None and time.monotonic() < deadline
+                time.sleep(0.05)
+        finally:
+            worker.terminate()
+            worker.wait(timeout=10)
+        assert worker.returncode == 0
