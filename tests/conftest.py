@@ -10,7 +10,9 @@ from notification_collector.main import create_app
 
 
 @pytest.fixture
-def path(tmp_path):
+def path(tmp_path, request):
+    if getattr(request, "param", None) == "postgres":
+        return request.getfixturevalue("pg_url")
     return tmp_path / "test.sqlite"
 
 
