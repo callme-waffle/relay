@@ -227,13 +227,15 @@ def save(
             row = db.execute(
                 """UPDATE rules SET version=version+1,revision=revision+1,active=?
                         WHERE id=? AND revision=? RETURNING version""",
-                (active, rid, revision),
+                (int(active), rid, revision),
             ).fetchone()
             if not row:
                 raise HTTPException(409, CONFLICT)
             version = row[0]
         else:
-            rid = db.execute("INSERT INTO rules(version,active) VALUES(1,?)", (active,)).lastrowid
+            rid = db.execute(
+                "INSERT INTO rules(version,active) VALUES(1,?) RETURNING id", (int(active),)
+            ).fetchone()[0]
             version = 1
         db.execute(
             "INSERT INTO rule_versions VALUES(?,?,?,?)",

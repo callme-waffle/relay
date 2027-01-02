@@ -3,9 +3,8 @@
 import asyncio
 import json
 import logging
-import sqlite3
 
-from .database import connect, now
+from .database import ERRORS, OPERATIONAL_ERRORS, connect, now
 from .ingestion import canonical
 from .retention import candidates, current, delete_rows
 from .rule_policy import process
@@ -46,9 +45,9 @@ def save_run(db, nid, rid, version, result):
     run_id = db.execute(
         """INSERT INTO rule_runs
         (notification_id,rule_id,version,source,status,action,error,created_at)
-        VALUES(?,?,?,'new',?,?,?,?)""",
+        VALUES(?,?,?,'new',?,?,?,?) RETURNING id""",
         (nid, rid, version, result["status"], result.get("action"), result.get("error"), now()),
-    ).lastrowid
+    ).fetchone()[0]
     from .delivery import prepare
 
     prepare(db, nid, rid, run_id, result)
@@ -123,7 +122,7 @@ def step(path):
         return False
     try:
         run_job(path, *job)
-    except sqlite3.OperationalError:
+    except OPERATIONAL_ERRORS:
         nid, attempt, _ = job
         if attempt < MAX_ATTEMPTS:
             with connect(path, write=True) as db:
@@ -145,7 +144,7 @@ async def worker(path, stop):
             first, second = second, first
             if await asyncio.to_thread(first, path) or await asyncio.to_thread(second, path):
                 continue
-        except (sqlite3.Error, ValueError, TypeError, KeyError):
+        except (*ERRORS, ValueError, TypeError, KeyError):
             logging.getLogger(__name__).error(
                 "처리 작업이 중단되었습니다. 대기열을 다시 확인합니다."
             )

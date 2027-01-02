@@ -26,6 +26,6 @@ CREATE VIEW IF NOT EXISTS current_results AS
  FROM reprocess_items i JOIN reprocess_batches b ON b.id=i.batch
  WHERE i.status IN ('success','unmatched'))
  SELECT * FROM (SELECT *,row_number() OVER (
- PARTITION BY notification_id,rule_id ORDER BY version DESC,batch DESC) AS priority FROM choices)
+ PARTITION BY notification_id,rule_id ORDER BY version DESC,batch DESC) AS priority FROM choices) ranked
  WHERE priority=1;
 """

@@ -18,7 +18,7 @@ def activation(db, rid, revision):
     row = db.execute(
         """SELECT a.boundary,r.version,v.definition FROM activations a JOIN rules r ON r.id=a.rule_id
         JOIN rule_versions v ON (r.id,r.version)=(v.rule_id,v.version)
-        WHERE r.id=? AND r.active AND a.revision=r.revision AND r.revision=?""",
+        WHERE r.id=? AND r.active=1 AND a.revision=r.revision AND r.revision=?""",
         (rid, revision),
     ).fetchone()
     if not row:
@@ -71,7 +71,10 @@ def compare(request, rid, revision, start, end, ids):
             values = sorted({int(v) for v in ids})
             if not all(0 < n < 2**63 for n in values):
                 raise ValueError
-            clause, args = "n.id IN (SELECT value FROM json_each(?))", [json.dumps(values)]
+            clause, args = (
+                "n.id IN (SELECT CAST(value AS BIGINT) FROM json_each(CAST(? AS TEXT)))",
+                [json.dumps(values)],
+            )
         elif not ids and start and end and midnight(start) <= midnight(end):
             clause, args = (
                 "n.stored_at>=? AND n.stored_at<?",
@@ -103,7 +106,7 @@ def compare(request, rid, revision, start, end, ids):
         targets = [
             r[0]
             for r in db.execute(
-                "SELECT id FROM notifications WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id",
+                "SELECT id FROM notifications WHERE id IN (SELECT CAST(value AS BIGINT) FROM json_each(CAST(? AS TEXT))) ORDER BY id",
                 (json.dumps(list(changes)),),
             )
         ]
@@ -137,12 +140,12 @@ def start_batch(request: Request, rid: int, token: str = Form(...)):
         rule = activation(db, rid, preview["revision"])
         selection = json.loads(preview["selection"])
         bid = db.execute(
-            "INSERT INTO reprocess_batches VALUES(NULL,?,?,?,?)",
+            "INSERT INTO reprocess_batches(rule_id,version,total,created_at) VALUES(?,?,?,?) RETURNING id",
             (rid, rule["version"], len(selection), now()),
-        ).lastrowid
+        ).fetchone()[0]
         db.execute(
             """INSERT INTO reprocess_items(batch,notification_id)
-            SELECT ?,id FROM notifications WHERE id IN (SELECT value FROM json_each(?))""",
+            SELECT ?,id FROM notifications WHERE id IN (SELECT CAST(value AS BIGINT) FROM json_each(CAST(? AS TEXT)))""",
             (bid, preview["selection"]),
         )
     return RedirectResponse(f"/rules/{rid}/past/{bid}", 303)

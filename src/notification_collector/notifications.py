@@ -62,7 +62,7 @@ def search(
             + ")"
         )
         params.extend([q] * len(keys))
-    clause = " AND ".join(where) or "1"
+    clause = " AND ".join(where) or "1=1"
     with connect(request.app.state.db) as db:
         total = db.execute("SELECT count(*) FROM notifications WHERE " + clause, params).fetchone()[
             0
@@ -106,9 +106,9 @@ def detail(request: Request, nid: int):
             """
             SELECT v.rule_id,v.version,json_extract(v.definition,'$.name') AS name,
                    r.status,r.error,r.action,e.payload,e.size
-            FROM jobs j,json_each(j.rule_versions) frozen
-            JOIN rule_versions v ON v.rule_id=json_extract(frozen.value,'$[0]')
-                AND v.version=json_extract(frozen.value,'$[1]')
+            FROM jobs j CROSS JOIN json_each(j.rule_versions) frozen
+            JOIN rule_versions v ON v.rule_id=CAST(json_extract(frozen.value,'$[0]') AS BIGINT)
+                AND v.version=CAST(json_extract(frozen.value,'$[1]') AS BIGINT)
             LEFT JOIN rule_runs r ON r.notification_id=j.notification_id
                 AND r.rule_id=v.rule_id AND r.version=v.version AND r.source=j.source
             LEFT JOIN extraction_results e ON e.run_id=r.id

@@ -6,7 +6,6 @@ import ipaddress
 import json
 import os
 import socket
-import sqlite3
 import ssl
 from pathlib import Path
 from urllib.parse import urlunsplit
@@ -14,7 +13,7 @@ from urllib.parse import urlunsplit
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .database import connect, now
+from .database import ERRORS, connect, now
 from .delivery_targets import endpoint
 
 router = APIRouter()
@@ -42,8 +41,8 @@ def prepare(db, nid, rid, run_id, result):
     # Called only while saving an original receipt run, never on replay or preview.
     db.execute(
         """UPDATE delivery_jobs SET run_id=?,updated=?,status=CASE WHEN EXISTS(
-        SELECT 1 FROM delivery_targets t WHERE t.id=delivery_jobs.target AND t.active
-        AND t.revision=delivery_jobs.revision AND (? OR (? AND json_array_length(t.originals)>0)))
+        SELECT 1 FROM delivery_targets t WHERE t.id=delivery_jobs.target AND t.active=1
+        AND t.revision=delivery_jobs.revision AND (? OR (? AND t.originals!='[]')))
         THEN 'pending' ELSE 'skipped' END
         WHERE notification_id=? AND rule_id=? AND status='waiting'""",
         (
@@ -102,7 +101,7 @@ def transmit(job, check):
             )
             code = conn.getresponse().status
             return ("success" if 200 <= code < 300 else "failed"), code
-    except (OSError, ValueError, http.client.HTTPException, sqlite3.Error):
+    except (OSError, ValueError, http.client.HTTPException, *ERRORS):
         return ("uncertain" if sent else "failed"), None
     finally:
         if conn:
@@ -173,7 +172,7 @@ def step(path):
         with connect(path) as db:
             return db.execute(
                 """SELECT 1 FROM delivery_jobs j JOIN delivery_targets t ON j.target=t.id
-               WHERE j.id=? AND j.attempts=? AND j.status='sending' AND t.active AND t.revision=j.revision""",
+               WHERE j.id=? AND j.attempts=? AND j.status='sending' AND t.active=1 AND t.revision=j.revision""",
                 args,
             ).fetchone()
 
@@ -197,7 +196,7 @@ async def sender(path, stop):
         try:
             if await asyncio.to_thread(step, path):
                 continue
-        except (sqlite3.Error, ValueError, OSError):
+        except (*ERRORS, ValueError, OSError):
             # After a crash, the claimed request becomes uncertain, never automatically resent.
             pass
         try:
@@ -209,7 +208,7 @@ async def sender(path, stop):
 @router.get("/deliveries")
 def history(request: Request):
     with connect(request.app.state.db) as db:
-        items = db.execute("""SELECT j.*,t.name,t.active AND t.revision=j.revision AS valid
+        items = db.execute("""SELECT j.*,t.name,t.active=1 AND t.revision=j.revision AS valid
           FROM delivery_jobs j JOIN delivery_targets t ON j.target=t.id ORDER BY j.updated DESC,j.id DESC LIMIT 100""").fetchall()
         attempts = {
             i["id"]: db.execute(
@@ -231,7 +230,7 @@ def retry(request: Request, jid: int, attempt: int = Form(...), confirm: bool = 
                 """UPDATE delivery_jobs SET status='pending',updated=?
            WHERE id=? AND attempts=? AND status IN ('failed','uncertain')
            AND EXISTS(SELECT 1 FROM delivery_targets t WHERE t.id=delivery_jobs.target
-            AND t.active AND t.revision=delivery_jobs.revision)""",
+            AND t.active=1 AND t.revision=delivery_jobs.revision)""",
                 (now(), jid, attempt),
             ).rowcount
         ):

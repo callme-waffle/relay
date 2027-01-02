@@ -92,9 +92,9 @@ def store(path, token_digest, delivery_id, payload, size):
             nid, status, code = row["id"], "duplicate", 200
         else:
             nid = db.execute(
-                "INSERT INTO notifications(device_id,delivery_id,payload,size,stored_at) VALUES(?,?,?,?,?)",
+                "INSERT INTO notifications(device_id,delivery_id,payload,size,stored_at) VALUES(?,?,?,?,?) RETURNING id",
                 (*key, payload, size, instant),
-            ).lastrowid
+            ).fetchone()[0]
             versions = [
                 list(r)
                 for r in db.execute("SELECT id,version FROM rules WHERE active=1 ORDER BY id")

@@ -1,7 +1,6 @@
 import json
 import re
 import secrets
-import sqlite3
 from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Request
@@ -9,7 +8,7 @@ from fastapi.responses import RedirectResponse
 
 from .auth import digest
 from .connections import rule_options, split, valid_fields
-from .database import connect, now
+from .database import INTEGRITY_ERRORS, connect, now
 
 router = APIRouter(prefix="/tools")
 
@@ -113,7 +112,7 @@ def save(
             filter_value,
             days,
             max_rows,
-            active,
+            int(active),
         )
         try:
             if edit:
@@ -126,9 +125,10 @@ def save(
                 db.execute("DELETE FROM tool_permissions WHERE tool=?", (edit,))
             else:
                 edit = db.execute(
-                    "INSERT INTO query_tools VALUES(NULL,?,?,?,?,?,?,?,?,?,1)", args
-                ).lastrowid
-        except sqlite3.IntegrityError:
+                    "INSERT INTO query_tools(rule_id,name,description,fields,filter_field,filter_value,days,max_rows,active) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id",
+                    args,
+                ).fetchone()[0]
+        except INTEGRITY_ERRORS:
             raise HTTPException(409, "도구 이름이 중복됩니다.") from None
         db.executemany("INSERT INTO tool_permissions VALUES(?,?)", [(edit, k) for k in set(grants)])
     return RedirectResponse("/tools", 303)

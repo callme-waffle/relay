@@ -19,7 +19,7 @@ if role == "admin" and os.getenv("COMPOSE_ADMIN_BIND") == "127.0.0.1":
             break
 
 app = create_app(
-    Path(os.environ["COLLECTOR_DB"]),
+    os.environ["COLLECTOR_DB"],
     role,
     networks=networks,
     password_file=Path(os.getenv("ADMIN_PASSWORD_FILE", "/run/secrets/admin_password")),

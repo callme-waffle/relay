@@ -96,9 +96,9 @@ def issue(request: Request, name: str = Form("")):
     token = secrets.token_urlsafe(32)
     with connect(request.app.state.db, write=True) as db:
         device_id = db.execute(
-            "INSERT INTO devices(name,token_digest,created_at) VALUES(?,?,?)",
+            "INSERT INTO devices(name,token_digest,created_at) VALUES(?,?,?) RETURNING id",
             (name, digest(token), now()),
-        ).lastrowid
+        ).fetchone()[0]
     return request.app.state.pages.TemplateResponse(
         request, "issued.html", {"name": name, "token": token, "id": device_id}, status_code=201
     )
