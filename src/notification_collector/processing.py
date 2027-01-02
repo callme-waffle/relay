@@ -4,7 +4,16 @@ import asyncio
 import json
 import logging
 
-from .database import ERRORS, OPERATIONAL_ERRORS, claim_lock, clock, connect, now, shared
+from .database import (
+    ERRORS,
+    OPERATIONAL_ERRORS,
+    claim_lock,
+    clock,
+    connect,
+    lock_retention,
+    now,
+    shared,
+)
 from .ingestion import canonical
 from .retention import candidates, current, delete_rows
 from .rule_policy import process
@@ -59,7 +68,7 @@ def save_run(db, nid, rid, version, result):
         db.execute(
             "INSERT INTO extraction_results VALUES(?,?,?)", (run_id, data, len(data.encode()))
         )
-        instant = now()
+        instant = clock(db, now)
         policy, _ = current(db)
         delete_rows(db, candidates(db, policy, instant), instant)
 
@@ -97,6 +106,8 @@ def run_job(path, nid, attempt, versions):
                 # Never include the exception message or input text in operational logs.
                 result = {"status": "error", "error": "engine_error"}
         with connect(path, write=True) as db:
+            # Always take the cleanup lock before a job lock to avoid lock inversion.
+            lock_retention(db)
             if not owned(db, nid, attempt):
                 return
             if result.get("error") == "engine_error" and attempt < MAX_ATTEMPTS:

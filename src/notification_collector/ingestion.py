@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from .auth import digest
-from .database import connect, lock_configuration, lock_retention, now, shared
+from .database import clock, connect, lock_configuration, lock_retention, now, shared
 from .retention import cleanup_after_write, delivery_digest
 
 router = APIRouter()
@@ -80,7 +80,7 @@ def store(path, token_digest, delivery_id, payload, size):
         lock_retention(db, reading=True)
         lock_configuration(db, reading=True)
         device = authenticate(db, token_digest, lock=shared(path))
-        instant = now()
+        instant = clock(db, now)
         key = (device, delivery_id)
         if db.execute(
             "SELECT 1 FROM deleted_deliveries WHERE digest=? AND expires>?",

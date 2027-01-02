@@ -8,7 +8,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 
 from .auth import COOKIE, digest
-from .database import ERRORS, RECEIPT_TTL, connect, now
+from .database import ERRORS, RECEIPT_TTL, clock, connect, lock_retention, now
 
 router = APIRouter()
 DAY = 86400 * 1000000
@@ -97,8 +97,9 @@ def preview(request: Request, days: str = Form(""), capacity: str = Form("")):
         return screen(request, "한도는 양의 정수로 입력하거나 비워 주세요.", 400)
     token = secrets.token_urlsafe()
     with connect(request.app.state.db, write=True) as db:
+        lock_retention(db)
         _, revision = current(db)
-        rows = candidates(db, policy, now())
+        rows = candidates(db, policy, clock(db, now))
         db.execute(
             "INSERT INTO previews VALUES(?,?,?,?,?) ON CONFLICT(session) DO UPDATE SET token=excluded.token,days=excluded.days,capacity=excluded.capacity,fingerprint=excluded.fingerprint",
             (session(request), token, policy.days, policy.capacity, digest(repr((revision, rows)))),
@@ -111,6 +112,7 @@ def preview(request: Request, days: str = Form(""), capacity: str = Form("")):
 @router.post("/retention/{action}")
 def confirm(request: Request, action: str, token: str = Form(...)):
     with connect(request.app.state.db, write=True) as db:
+        lock_retention(db)
         ticket = db.execute(
             "SELECT * FROM previews WHERE session=? AND token=?", (session(request), token)
         ).fetchone()
@@ -120,7 +122,7 @@ def confirm(request: Request, action: str, token: str = Form(...)):
                 return RedirectResponse("/retention", 303)
             policy = Policy(ticket["days"], ticket["capacity"])
             _, revision = current(db)
-            instant = now()
+            instant = clock(db, now)
             rows = candidates(db, policy, instant)
             if digest(repr((revision, rows))) == ticket["fingerprint"]:
                 db.execute(
@@ -163,7 +165,8 @@ def delete_rows(db, rows, instant):
 
 def cleanup(path):
     with connect(path, write=True) as db:
-        instant = now()
+        lock_retention(db)
+        instant = clock(db, now)
         policy, _ = current(db)
         delete_rows(db, candidates(db, policy, instant), instant)
 

@@ -5,7 +5,7 @@ from collections import Counter
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .database import claim_lock, clock, connect, now, shared
+from .database import claim_lock, clock, connect, lock_retention, now, shared
 from .ingestion import canonical
 from .notifications import DAY, midnight
 from .retention import candidates, current, delete_rows, session
@@ -130,6 +130,7 @@ def compare(request, rid, revision, start, end, ids):
 @router.post("/run")
 def start_batch(request: Request, rid: int, token: str = Form(...)):
     with connect(request.app.state.db, write=True) as db:
+        lock_retention(db, reading=True)
         preview = db.execute(
             """DELETE FROM past_previews WHERE session=? AND token=? AND rule_id=?
            RETURNING revision,selection""",
@@ -224,6 +225,7 @@ def step(path):
     except Exception:  # noqa: BLE001 - isolate each rule without logging its inputs
         result = {"status": "error", "error": "engine_error"}
     with connect(path, write=True) as db:
+        lock_retention(db)
         lease = db.execute(
             """SELECT available_at FROM reprocess_items
                WHERE batch=? AND notification_id=? AND status='running' AND attempts=?"""
@@ -253,6 +255,6 @@ def step(path):
             ),
         )
         if changed.rowcount and data:
-            instant = now()
+            instant = clock(db, now)
             delete_rows(db, candidates(db, current(db)[0], instant), instant)
     return True
