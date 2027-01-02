@@ -28,7 +28,8 @@ def initialize_admin(path, password_file):
             raise ValueError("관리자 초기 암호는 16자 이상이어야 합니다.")
         salt = secrets.token_bytes(16)
         db.execute(
-            "INSERT INTO settings VALUES ('admin', ?)", ((salt + derive(password, salt)).hex(),)
+            "INSERT INTO settings VALUES ('admin', ?) ON CONFLICT(name) DO NOTHING",
+            ((salt + derive(password, salt)).hex(),),
         )
 
 

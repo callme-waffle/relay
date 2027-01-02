@@ -5,7 +5,7 @@ from collections import Counter
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .database import connect, now
+from .database import claim_lock, clock, connect, lock_retention, now, shared
 from .ingestion import canonical
 from .notifications import DAY, midnight
 from .retention import candidates, current, delete_rows, session
@@ -18,7 +18,7 @@ def activation(db, rid, revision):
     row = db.execute(
         """SELECT a.boundary,r.version,v.definition FROM activations a JOIN rules r ON r.id=a.rule_id
         JOIN rule_versions v ON (r.id,r.version)=(v.rule_id,v.version)
-        WHERE r.id=? AND r.active AND a.revision=r.revision AND r.revision=?""",
+        WHERE r.id=? AND r.active=1 AND a.revision=r.revision AND r.revision=?""",
         (rid, revision),
     ).fetchone()
     if not row:
@@ -71,7 +71,10 @@ def compare(request, rid, revision, start, end, ids):
             values = sorted({int(v) for v in ids})
             if not all(0 < n < 2**63 for n in values):
                 raise ValueError
-            clause, args = "n.id IN (SELECT value FROM json_each(?))", [json.dumps(values)]
+            clause, args = (
+                "n.id IN (SELECT CAST(value AS BIGINT) FROM json_each(CAST(? AS TEXT)))",
+                [json.dumps(values)],
+            )
         elif not ids and start and end and midnight(start) <= midnight(end):
             clause, args = (
                 "n.stored_at>=? AND n.stored_at<?",
@@ -103,7 +106,7 @@ def compare(request, rid, revision, start, end, ids):
         targets = [
             r[0]
             for r in db.execute(
-                "SELECT id FROM notifications WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id",
+                "SELECT id FROM notifications WHERE id IN (SELECT CAST(value AS BIGINT) FROM json_each(CAST(? AS TEXT))) ORDER BY id",
                 (json.dumps(list(changes)),),
             )
         ]
@@ -127,6 +130,7 @@ def compare(request, rid, revision, start, end, ids):
 @router.post("/run")
 def start_batch(request: Request, rid: int, token: str = Form(...)):
     with connect(request.app.state.db, write=True) as db:
+        lock_retention(db, reading=True)
         preview = db.execute(
             """DELETE FROM past_previews WHERE session=? AND token=? AND rule_id=?
            RETURNING revision,selection""",
@@ -137,12 +141,12 @@ def start_batch(request: Request, rid: int, token: str = Form(...)):
         rule = activation(db, rid, preview["revision"])
         selection = json.loads(preview["selection"])
         bid = db.execute(
-            "INSERT INTO reprocess_batches VALUES(NULL,?,?,?,?)",
+            "INSERT INTO reprocess_batches(rule_id,version,total,created_at) VALUES(?,?,?,?) RETURNING id",
             (rid, rule["version"], len(selection), now()),
-        ).lastrowid
+        ).fetchone()[0]
         db.execute(
             """INSERT INTO reprocess_items(batch,notification_id)
-            SELECT ?,id FROM notifications WHERE id IN (SELECT value FROM json_each(?))""",
+            SELECT ?,id FROM notifications WHERE id IN (SELECT CAST(value AS BIGINT) FROM json_each(CAST(? AS TEXT)))""",
             (bid, preview["selection"]),
         )
     return RedirectResponse(f"/rules/{rid}/past/{bid}", 303)
@@ -194,18 +198,19 @@ def retry(request: Request, rid: int, bid: int):
 def step(path):
     due = """SELECT batch,notification_id FROM reprocess_items WHERE status IN ('pending','running')
         AND available_at<=? ORDER BY batch,notification_id LIMIT 1"""
-    with connect(path) as db:
-        if not db.execute(due, (now(),)).fetchone():
-            return False
+    if not shared(path):
+        with connect(path) as db:
+            if not db.execute(due, (now(),)).fetchone():
+                return False
     with connect(path, write=True) as db:
-        item = db.execute(due, (now(),)).fetchone()
+        item = db.execute(due + claim_lock(db), (clock(db, now),)).fetchone()
         if not item:
             return False
         bid, nid = item
         attempt = db.execute(
             """UPDATE reprocess_items SET status='running',attempts=attempts+1,
           available_at=? WHERE batch=? AND notification_id=? RETURNING attempts""",
-            (now() + 60_000_000, bid, nid),
+            (clock(db, now) + 60_000_000, bid, nid),
         ).fetchone()[0]
         rid, version, definition, payload = db.execute(
             """SELECT b.rule_id,b.version,v.definition,n.payload
@@ -220,6 +225,15 @@ def step(path):
     except Exception:  # noqa: BLE001 - isolate each rule without logging its inputs
         result = {"status": "error", "error": "engine_error"}
     with connect(path, write=True) as db:
+        lock_retention(db)
+        lease = db.execute(
+            """SELECT available_at FROM reprocess_items
+               WHERE batch=? AND notification_id=? AND status='running' AND attempts=?"""
+            + claim_lock(db),
+            (bid, nid, attempt),
+        ).fetchone()
+        if not lease or lease[0] <= clock(db, now):
+            return True
         if db.execute(
             """SELECT 1 FROM current_results WHERE notification_id=? AND rule_id=?
             AND (version>? OR (version=? AND batch>?))""",
@@ -241,6 +255,6 @@ def step(path):
             ),
         )
         if changed.rowcount and data:
-            instant = now()
+            instant = clock(db, now)
             delete_rows(db, candidates(db, current(db)[0], instant), instant)
     return True

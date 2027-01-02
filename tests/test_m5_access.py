@@ -2,6 +2,7 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
 from conftest import client
 from test_delivery import target
 from test_mcp import call, message
@@ -11,6 +12,8 @@ from test_tools import setup_tools
 from notification_collector import delivery, processing, rule_engine
 from notification_collector.database import connect
 from notification_collector.mcp_server import dispatch
+
+pytestmark = pytest.mark.parametrize("path", ["sqlite", "postgres"], indirect=True)
 
 
 def test_revoke_and_disabled_destination(admin, path, monkeypatch):

@@ -1,13 +1,12 @@
 import json
 import re
-import sqlite3
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .connections import rule_options, split, valid_fields
-from .database import connect
+from .database import INTEGRITY_ERRORS, connect, lock_configuration
 from .rule_engine import FIELDS
 
 router = APIRouter(prefix="/targets")
@@ -92,6 +91,8 @@ def save(
     ):
         raise HTTPException(400, "전송 방식, 인증 파일 이름과 원본 허용 항목을 확인하세요.")
     with connect(request.app.state.db, write=not preview) as db:
+        if not preview:
+            lock_configuration(db)
         if not valid_fields(db, rid, cols):
             raise HTTPException(400, "규칙에 정의한 추출 항목을 선택하세요.")
         if not preview:
@@ -103,7 +104,7 @@ def save(
                 method,
                 secret,
                 json.dumps(raw),
-                active,
+                int(active),
             )
             try:
                 if edit:
@@ -114,8 +115,11 @@ def save(
                     ).rowcount:
                         raise HTTPException(409, "다른 화면에서 연결이 변경됐습니다.")
                 else:
-                    db.execute("INSERT INTO delivery_targets VALUES(NULL,?,?,?,?,?,?,?,?,1)", args)
-            except sqlite3.IntegrityError:
+                    db.execute(
+                        "INSERT INTO delivery_targets(rule_id,name,fields,url,method,secret,originals,active) VALUES(?,?,?,?,?,?,?,?)",
+                        args,
+                    )
+            except INTEGRITY_ERRORS:
                 raise HTTPException(409, "수신처 이름이 중복됩니다.") from None
             return RedirectResponse("/targets", 303)
     draft = {

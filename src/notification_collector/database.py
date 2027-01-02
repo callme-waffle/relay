@@ -3,6 +3,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from time import monotonic, sleep, time_ns
 
+import psycopg
+
+from . import postgres
 from .connections import SCHEMA as CONNECTIONS
 from .results import SCHEMA as RESULTS
 
@@ -39,7 +42,7 @@ CREATE TABLE IF NOT EXISTS retention (
     capacity INTEGER CHECK(capacity>0),
     revision INTEGER NOT NULL DEFAULT 0
 );
-INSERT OR IGNORE INTO retention(id) VALUES(1);
+INSERT INTO retention(id) VALUES(1) ON CONFLICT(id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS previews (
     session TEXT PRIMARY KEY REFERENCES sessions(digest) ON DELETE CASCADE,
     token TEXT NOT NULL,
@@ -67,7 +70,7 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 CREATE INDEX IF NOT EXISTS stored_order ON notifications(stored_at,id);
 CREATE TABLE IF NOT EXISTS receipt_log (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     device_id INTEGER NOT NULL REFERENCES devices(id),
     received_at INTEGER NOT NULL,
     code INTEGER,
@@ -89,18 +92,16 @@ CREATE TABLE IF NOT EXISTS rule_versions (
     created_at INTEGER NOT NULL,
     PRIMARY KEY(rule_id,version)
 );
-CREATE TRIGGER IF NOT EXISTS immutable_version BEFORE UPDATE ON rule_versions
-BEGIN SELECT RAISE(ABORT,'immutable rule'); END;
-CREATE TRIGGER IF NOT EXISTS preserve_version BEFORE DELETE ON rule_versions
-BEGIN SELECT RAISE(ABORT,'immutable rule'); END;
 CREATE TABLE IF NOT EXISTS jobs (
     notification_id INTEGER PRIMARY KEY REFERENCES notifications(id) ON DELETE CASCADE,
     source TEXT NOT NULL DEFAULT 'new',
     rule_versions TEXT NOT NULL DEFAULT '[]',
-    status TEXT NOT NULL DEFAULT 'pending'
+    status TEXT NOT NULL DEFAULT 'pending',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    available_at INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS rule_runs (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     notification_id INTEGER NOT NULL REFERENCES jobs(notification_id) ON DELETE CASCADE,
     rule_id INTEGER NOT NULL,
     version INTEGER NOT NULL,
@@ -118,13 +119,10 @@ CREATE TABLE IF NOT EXISTS extraction_results (
     size INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS query_history(
- id INTEGER PRIMARY KEY,created_at INTEGER NOT NULL,credential INTEGER NOT NULL,tool INTEGER,
+ id INTEGER PRIMARY KEY AUTOINCREMENT,created_at INTEGER NOT NULL,credential INTEGER NOT NULL,tool INTEGER,
  method TEXT NOT NULL,status TEXT NOT NULL,count INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS query_credentials(
  id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,digest TEXT UNIQUE,created_at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS tool_permissions(
- tool INTEGER NOT NULL REFERENCES query_tools,credential INTEGER NOT NULL REFERENCES query_credentials,
- PRIMARY KEY(tool,credential));
 CREATE TABLE IF NOT EXISTS deleted_deliveries (
     digest TEXT PRIMARY KEY,
     expires INTEGER NOT NULL
@@ -133,12 +131,72 @@ CREATE INDEX IF NOT EXISTS expiry ON deleted_deliveries(expires);
 """
 
 
+SCHEMA += (
+    CONNECTIONS
+    + """CREATE TABLE IF NOT EXISTS tool_permissions(
+ tool INTEGER NOT NULL REFERENCES query_tools,credential INTEGER NOT NULL REFERENCES query_credentials,
+ PRIMARY KEY(tool,credential));
+"""
+    + RESULTS
+    + DELIVERIES
+)
+TRIGGERS = """CREATE TRIGGER IF NOT EXISTS immutable_version BEFORE UPDATE ON rule_versions
+BEGIN SELECT RAISE(ABORT,'immutable rule'); END;
+CREATE TRIGGER IF NOT EXISTS preserve_version BEFORE DELETE ON rule_versions
+BEGIN SELECT RAISE(ABORT,'immutable rule'); END;
+"""
+ERRORS = (sqlite3.Error, psycopg.Error)
+INTEGRITY_ERRORS = (sqlite3.IntegrityError, psycopg.IntegrityError)
+OPERATIONAL_ERRORS = (sqlite3.OperationalError, psycopg.OperationalError)
+
+
+def shared(path):
+    return isinstance(path, str) and path.startswith(("postgresql://", "postgres://"))
+
+
+def lock_configuration(db, *, reading=False):
+    # Receipts share this lock. An edit also changes the past-selection boundary.
+    if isinstance(db, postgres.Connection):
+        if reading:
+            db.execute("SELECT pg_advisory_xact_lock_shared(61003)")
+        else:
+            db.execute("SELECT pg_advisory_xact_lock(61003)")
+
+
+def lock_retention(db, *, reading=False):
+    if isinstance(db, postgres.Connection):
+        if reading:
+            db.execute("SELECT pg_advisory_xact_lock_shared(61002)")
+        else:
+            db.execute("SELECT pg_advisory_xact_lock(61002)")
+
+
+def clock(db, local):
+    """Read the authority's wall clock, including time spent waiting for locks."""
+    if isinstance(db, postgres.Connection):
+        return db.execute(
+            "SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint"
+        ).fetchone()[0]
+    return local()
+
+
+def claim_lock(db, *, delivery=False):
+    if isinstance(db, postgres.Connection):
+        # Do not lock recipient, rule or original rows in the delivery join.
+        return " FOR UPDATE OF j SKIP LOCKED" if delivery else " FOR UPDATE SKIP LOCKED"
+    return ""
+
+
 def now():
     return time_ns() // 1000  # UTC microseconds
 
 
 @contextmanager
 def connect(path, *, write=False):
+    if shared(path):
+        with postgres.open_database(path) as raw:
+            yield postgres.Connection(raw)
+        return
     db = sqlite3.connect(path, timeout=15, isolation_level=None)
     db.row_factory = sqlite3.Row
     try:
@@ -151,6 +209,10 @@ def connect(path, *, write=False):
 
 
 def initialize(path):
+    if shared(path):
+        with connect(path, write=True) as db:
+            postgres.initialize(db, SCHEMA)
+        return
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with connect(path) as db:
         db.commit()
@@ -168,7 +230,7 @@ def initialize(path):
                 ):
                     raise
                 sleep(0.05)
-        db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + CONNECTIONS + RESULTS + DELIVERIES)
+        db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + TRIGGERS)
         # Earlier releases kept only successful originals. NULL means the response
         # was not logged. Repeated initialization must not duplicate these rows.
         db.execute(

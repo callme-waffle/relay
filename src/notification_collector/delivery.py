@@ -6,7 +6,6 @@ import ipaddress
 import json
 import os
 import socket
-import sqlite3
 import ssl
 from pathlib import Path
 from urllib.parse import urlunsplit
@@ -14,7 +13,7 @@ from urllib.parse import urlunsplit
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .database import connect, now
+from .database import ERRORS, claim_lock, clock, connect, now, shared
 from .delivery_targets import endpoint
 
 router = APIRouter()
@@ -42,8 +41,8 @@ def prepare(db, nid, rid, run_id, result):
     # Called only while saving an original receipt run, never on replay or preview.
     db.execute(
         """UPDATE delivery_jobs SET run_id=?,updated=?,status=CASE WHEN EXISTS(
-        SELECT 1 FROM delivery_targets t WHERE t.id=delivery_jobs.target AND t.active
-        AND t.revision=delivery_jobs.revision AND (? OR (? AND json_array_length(t.originals)>0)))
+        SELECT 1 FROM delivery_targets t WHERE t.id=delivery_jobs.target AND t.active=1
+        AND t.revision=delivery_jobs.revision AND (? OR (? AND t.originals!='[]')))
         THEN 'pending' ELSE 'skipped' END
         WHERE notification_id=? AND rule_id=? AND status='waiting'""",
         (
@@ -102,35 +101,49 @@ def transmit(job, check):
             )
             code = conn.getresponse().status
             return ("success" if 200 <= code < 300 else "failed"), code
-    except (OSError, ValueError, http.client.HTTPException, sqlite3.Error):
+    except (OSError, ValueError, http.client.HTTPException, *ERRORS):
         return ("uncertain" if sent else "failed"), None
     finally:
         if conn:
             conn.close()
 
 
+SEND_TIMEOUT = 60_000_000
+
+
 def claim(path):
-    instant = now()
-    cutoff = instant - 60_000_000
-    due = """SELECT 1 FROM delivery_jobs WHERE status='pending' OR (status='sending' AND updated<=?) LIMIT 1"""
-    with connect(path) as db:
-        if not db.execute(due, (cutoff,)).fetchone():
-            return
+    if not shared(path):
+        due = """SELECT 1 FROM delivery_jobs WHERE status='pending'
+                 OR (status='sending' AND updated<=?) LIMIT 1"""
+        with connect(path) as db:
+            if not db.execute(due, (now() - SEND_TIMEOUT,)).fetchone():
+                return
     with connect(path, write=True) as db:
-        db.execute(
-            """UPDATE delivery_attempts SET status='uncertain' WHERE status='sending'
-          AND job IN (SELECT id FROM delivery_jobs WHERE status='sending' AND updated<=?)""",
-            (cutoff,),
-        )
-        db.execute(
-            "UPDATE delivery_jobs SET status='uncertain' WHERE status='sending' AND updated<=?",
-            (cutoff,),
-        )
-        row = db.execute("""SELECT j.id,j.revision,j.attempts,t.url,t.method,t.secret,t.fields,t.originals,
+        instant = clock(db, now)
+        # Lock in job -> attempt order, including completion and recovery.
+        stale = db.execute(
+            """SELECT id,attempts FROM delivery_jobs WHERE status='sending' AND updated<=?
+               ORDER BY id LIMIT 100"""
+            + claim_lock(db),
+            (instant - SEND_TIMEOUT,),
+        ).fetchall()
+        for jid, attempt in stale:
+            db.execute(
+                "UPDATE delivery_jobs SET status='uncertain',updated=? WHERE id=?", (instant, jid)
+            )
+            db.execute(
+                """UPDATE delivery_attempts SET status='uncertain'
+                WHERE job=? AND attempt=? AND status='sending'""",
+                (jid, attempt),
+            )
+        row = db.execute(
+            """SELECT j.id,j.revision,j.attempts,t.url,t.method,t.secret,t.fields,t.originals,
           t.active,t.revision live,r.status,r.action,r.source,e.payload,n.payload original
           FROM delivery_jobs j JOIN delivery_targets t ON t.id=j.target JOIN notifications n ON n.id=j.notification_id
           JOIN rule_runs r ON r.id=j.run_id LEFT JOIN extraction_results e ON e.run_id=j.run_id
-          WHERE j.status='pending' ORDER BY j.attempts,j.id LIMIT 1""").fetchone()
+          WHERE j.status='pending' ORDER BY j.attempts,j.id LIMIT 1"""
+            + claim_lock(db, delivery=True)
+        ).fetchone()
         if not row:
             return
         data = {}
@@ -144,6 +157,7 @@ def claim(path):
         if not data:
             db.execute("UPDATE delivery_jobs SET status='skipped' WHERE id=?", (row["id"],))
             return
+        instant = clock(db, now)
         attempt = row["attempts"] + 1
         db.execute(
             "UPDATE delivery_jobs SET status='sending',attempts=?,updated=? WHERE id=?",
@@ -173,22 +187,30 @@ def step(path):
         with connect(path) as db:
             return db.execute(
                 """SELECT 1 FROM delivery_jobs j JOIN delivery_targets t ON j.target=t.id
-               WHERE j.id=? AND j.attempts=? AND j.status='sending' AND t.active AND t.revision=j.revision""",
-                args,
+               WHERE j.id=? AND j.attempts=? AND j.status='sending' AND t.active=1 AND t.revision=j.revision AND j.updated>?""",
+                (*args, clock(db, now) - SEND_TIMEOUT),
             ).fetchone()
 
     status, code = transmit(job, valid)
     with connect(path, write=True) as db:
-        db.execute(
-            """UPDATE delivery_attempts SET status=?,code=?
-            WHERE job=? AND attempt=? AND status='sending'""",
-            (status, code, *args),
-        )
-        db.execute(
-            """UPDATE delivery_jobs SET status=?,updated=?
-            WHERE id=? AND attempts=? AND status='sending'""",
-            (status, now(), *args),
-        )
+        current = db.execute(
+            "SELECT updated FROM delivery_jobs WHERE id=? AND attempts=? AND status='sending'"
+            + claim_lock(db),
+            args,
+        ).fetchone()
+        if current:
+            instant = clock(db, now)
+            if current[0] <= instant - SEND_TIMEOUT:
+                status, code = "uncertain", None
+            db.execute(
+                "UPDATE delivery_jobs SET status=?,updated=? WHERE id=?",
+                (status, instant, job["id"]),
+            )
+            db.execute(
+                """UPDATE delivery_attempts SET status=?,code=?
+                WHERE job=? AND attempt=? AND status='sending'""",
+                (status, code, *args),
+            )
     return True
 
 
@@ -197,7 +219,7 @@ async def sender(path, stop):
         try:
             if await asyncio.to_thread(step, path):
                 continue
-        except (sqlite3.Error, ValueError, OSError):
+        except (*ERRORS, ValueError, OSError):
             # After a crash, the claimed request becomes uncertain, never automatically resent.
             pass
         try:
@@ -209,7 +231,7 @@ async def sender(path, stop):
 @router.get("/deliveries")
 def history(request: Request):
     with connect(request.app.state.db) as db:
-        items = db.execute("""SELECT j.*,t.name,t.active AND t.revision=j.revision AS valid
+        items = db.execute("""SELECT j.*,t.name,t.active=1 AND t.revision=j.revision AS valid
           FROM delivery_jobs j JOIN delivery_targets t ON j.target=t.id ORDER BY j.updated DESC,j.id DESC LIMIT 100""").fetchall()
         attempts = {
             i["id"]: db.execute(
@@ -231,7 +253,7 @@ def retry(request: Request, jid: int, attempt: int = Form(...), confirm: bool = 
                 """UPDATE delivery_jobs SET status='pending',updated=?
            WHERE id=? AND attempts=? AND status IN ('failed','uncertain')
            AND EXISTS(SELECT 1 FROM delivery_targets t WHERE t.id=delivery_jobs.target
-            AND t.active AND t.revision=delivery_jobs.revision)""",
+            AND t.active=1 AND t.revision=delivery_jobs.revision)""",
                 (now(), jid, attempt),
             ).rowcount
         ):

@@ -14,7 +14,7 @@ def failure_rate(db, instant, period):
     start = instant - count * width
     rows = db.execute(
         """SELECT (? - created_at) / ? AS age,
-                  count(*) AS total, sum(status='failed') AS failures
+                  count(*) AS total, count(*) FILTER(WHERE status='failed') AS failures
            FROM delivery_attempts
            WHERE created_at > ? AND created_at <= ? AND status IN ('success','failed')
            GROUP BY age""",
@@ -46,14 +46,14 @@ def overview(path, period):
                FROM notifications"""
         ).fetchone()
         rules, active = db.execute(
-            "SELECT count(*),count(*) FILTER(WHERE active) FROM rules"
+            "SELECT count(*),count(*) FILTER(WHERE active=1) FROM rules"
         ).fetchone()
         tools = db.execute("SELECT count(*) FROM query_tools").fetchone()[0]
         platforms = db.execute(
             """SELECT c.id,c.name,count(t.id) AS allowed
                FROM query_credentials c
                LEFT JOIN tool_permissions p ON p.credential=c.id
-               LEFT JOIN query_tools t ON t.id=p.tool AND t.active
+               LEFT JOIN query_tools t ON t.id=p.tool AND t.active=1
                WHERE c.digest IS NOT NULL GROUP BY c.id ORDER BY allowed DESC,c.id"""
         ).fetchall()
         recent = db.execute(

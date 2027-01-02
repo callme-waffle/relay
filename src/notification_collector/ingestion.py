@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from .auth import digest
-from .database import connect, now
+from .database import clock, connect, lock_configuration, lock_retention, now, shared
 from .retention import cleanup_after_write, delivery_digest
 
 router = APIRouter()
@@ -51,9 +51,11 @@ def parse(raw):
     return data["delivery_id"], payload, len(payload.encode())
 
 
-def authenticate(db, token_digest):
+def authenticate(db, token_digest, *, lock=False):
     device = db.execute(
-        "SELECT id FROM devices WHERE token_digest=? AND revoked_at IS NULL", (token_digest,)
+        "SELECT id FROM devices WHERE token_digest=? AND revoked_at IS NULL"
+        + (" FOR UPDATE" if lock else ""),
+        (token_digest,),
     ).fetchone()
     if not device:
         raise HTTPException(401, "기기 인증 실패")
@@ -71,10 +73,14 @@ def record_receipt(db, device, instant, status, code, nid=None):
     )
 
 
-def store(path, token_digest, delivery_id, payload, size):
+def store(path, token_digest, delivery_id, payload, size, *, cleanup=True):
     with connect(path, write=True) as db:
-        device = authenticate(db, token_digest)
-        instant = now()
+        # Exclude deletion through the tombstone check and freeze the configuration
+        # through capture. Only receipts for the same device need to wait on each other.
+        lock_retention(db, reading=True)
+        lock_configuration(db, reading=True)
+        device = authenticate(db, token_digest, lock=shared(path))
+        instant = clock(db, now)
         key = (device, delivery_id)
         if db.execute(
             "SELECT 1 FROM deleted_deliveries WHERE digest=? AND expires>?",
@@ -92,9 +98,9 @@ def store(path, token_digest, delivery_id, payload, size):
             nid, status, code = row["id"], "duplicate", 200
         else:
             nid = db.execute(
-                "INSERT INTO notifications(device_id,delivery_id,payload,size,stored_at) VALUES(?,?,?,?,?)",
+                "INSERT INTO notifications(device_id,delivery_id,payload,size,stored_at) VALUES(?,?,?,?,?) RETURNING id",
                 (*key, payload, size, instant),
-            ).lastrowid
+            ).fetchone()[0]
             versions = [
                 list(r)
                 for r in db.execute("SELECT id,version FROM rules WHERE active=1 ORDER BY id")
@@ -108,7 +114,7 @@ def store(path, token_digest, delivery_id, payload, size):
             capture(db, nid, instant)
             status, code = "accepted", 201
         record_receipt(db, device, instant, status, code, nid)
-    if status == "accepted":
+    if cleanup and status == "accepted":
         cleanup_after_write(path)
     return JSONResponse(
         {"status": status, "notification_id": nid, "delivery_id": delivery_id}, code
@@ -137,4 +143,6 @@ async def receive(request: Request):
     except (ValueError, RecursionError):
         await run_in_threadpool(record_invalid, path, key, 422)
         raise HTTPException(422, "알림 항목을 확인해 주세요.") from None
-    return await run_in_threadpool(store, path, key, *values)
+    return await run_in_threadpool(
+        store, path, key, *values, cleanup=request.app.state.role == "ingest"
+    )

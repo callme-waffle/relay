@@ -2,11 +2,10 @@
 
 import json
 import os
-import sqlite3
 import sys
 
 from .auth import digest
-from .database import connect, initialize, now
+from .database import ERRORS, connect, initialize, now
 from .retention import DAY
 from .version import VERSION
 
@@ -128,7 +127,7 @@ def dispatch(path, key, message):
                 status = "rejected"
                 response = fail(-32602, "Tool or arguments not allowed")
         db.execute(
-            "INSERT INTO query_history VALUES(NULL,?,?,?,?,?,?)",
+            "INSERT INTO query_history(created_at,credential,tool,method,status,count) VALUES(?,?,?,?,?,?)",
             (now(), user[0], tool["id"] if tool else None, method, status, count),
         )
         return response
@@ -149,7 +148,7 @@ def serve():
                 "id": None,
                 "error": {"code": -32700, "message": "Parse error"},
             }
-        except sqlite3.Error:
+        except ERRORS:
             response = {
                 "jsonrpc": "2.0",
                 "id": None,

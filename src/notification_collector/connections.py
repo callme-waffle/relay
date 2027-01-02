@@ -62,8 +62,9 @@ def applied(db, rid):
     if not row["active"]:
         return "/rules"
     db.execute(
-        """INSERT OR REPLACE INTO activations
-               SELECT ?,?,coalesce(max(id),0) FROM notifications""",
+        """INSERT INTO activations
+               SELECT ?,?,coalesce(max(id),0) FROM notifications WHERE true
+               ON CONFLICT(rule_id) DO UPDATE SET revision=excluded.revision,boundary=excluded.boundary""",
         (rid, row["revision"]),
     )
     return f"/rules?applied={rid}&revision={row['revision']}"

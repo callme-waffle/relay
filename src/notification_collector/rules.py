@@ -7,7 +7,7 @@ from fastapi.responses import RedirectResponse
 
 from .connections import applied as activation_url
 from .connections import fingerprint, impacts
-from .database import connect, now
+from .database import connect, lock_configuration, now
 from .notifications import FIELDS
 from .retention import session
 from .rule_engine import FIELDS as RULE_FIELDS
@@ -189,6 +189,7 @@ def save(
     if error:
         return editor(request, rule, rid, revision, active, error=error, status=400)
     with connect(request.app.state.db, write=True) as db:
+        lock_configuration(db)
         previous = db.execute(
             CURRENT + " WHERE r.id=? AND r.revision=?", (rid, revision)
         ).fetchone()
@@ -227,13 +228,15 @@ def save(
             row = db.execute(
                 """UPDATE rules SET version=version+1,revision=revision+1,active=?
                         WHERE id=? AND revision=? RETURNING version""",
-                (active, rid, revision),
+                (int(active), rid, revision),
             ).fetchone()
             if not row:
                 raise HTTPException(409, CONFLICT)
             version = row[0]
         else:
-            rid = db.execute("INSERT INTO rules(version,active) VALUES(1,?)", (active,)).lastrowid
+            rid = db.execute(
+                "INSERT INTO rules(version,active) VALUES(1,?) RETURNING id", (int(active),)
+            ).fetchone()[0]
             version = 1
         db.execute(
             "INSERT INTO rule_versions VALUES(?,?,?,?)",
@@ -245,6 +248,7 @@ def save(
 @router.post("/{rid}/toggle")
 def toggle(request: Request, rid: int, revision: int = Form(...)):
     with connect(request.app.state.db, write=True) as db:
+        lock_configuration(db)
         if not db.execute(
             "UPDATE rules SET active=1-active,revision=revision+1 WHERE id=? AND revision=?",
             (rid, revision),

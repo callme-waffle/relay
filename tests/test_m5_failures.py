@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from uuid import UUID
 
+import pytest
 from conftest import apply
 from test_delivery import target
 from test_impact import ticket
@@ -27,6 +28,8 @@ ORDER = dict(
     pattern="배송",
     extract_pattern=r"(?P<state>배송 시작) · 주문번호 (?P<number>\d+)",
 )
+
+pytestmark = pytest.mark.parametrize("path", ["sqlite", "postgres"], indirect=True)
 
 
 def test_mixed_retries_and_selection(admin, path, receivers):
